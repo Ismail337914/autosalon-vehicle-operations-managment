@@ -12,8 +12,8 @@ export default function SettingsPage() {
         <div className="card-surface p-5">
           <div className="mb-4 text-xs uppercase tracking-[0.2em] text-zinc-500">Company</div>
           <div className="space-y-3 text-sm text-zinc-700">
-            <div className="rounded-xl bg-zinc-50 p-3">Company name: Kramar Autosalon</div>
-            <div className="rounded-xl bg-zinc-50 p-3">Branding: KRAMAR</div>
+            <div className="rounded-xl bg-zinc-50 p-3">Company name: Demo Autosalon</div>
+            <div className="rounded-xl bg-zinc-50 p-3">Branding: Generic Demo</div>
             <div className="rounded-xl bg-zinc-50 p-3">Environment: Demo</div>
           </div>
         </div>

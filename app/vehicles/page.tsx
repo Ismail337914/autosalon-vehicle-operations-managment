@@ -179,7 +179,7 @@ export default function VehiclesPage() {
             <div className="space-y-3">
               <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Brand" defaultValue="BMW" />
               <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Model" defaultValue="X5 xDrive30d" />
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Demo ID" defaultValue="KM-DEMO-099" />
+              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Demo ID" defaultValue="AUTO-DEMO-099" />
               <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Price" defaultValue="€58,900" />
             </div>
             <div className="mt-5 flex justify-end gap-2">

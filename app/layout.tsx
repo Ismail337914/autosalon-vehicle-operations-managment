@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "KRAMAR Vehicle Operations",
-  description: "Internal vehicle operations demo environment for Kramar Autosalon management.",
+  title: "Vehicle Operations Demo",
+  description: "Generic vehicle operations demo environment for autosalon management.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

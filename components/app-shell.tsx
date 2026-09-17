@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="border-b border-white/10 p-5">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs uppercase tracking-[0.28em] text-zinc-500">KRAMAR</div>
+            <div className="text-xs uppercase tracking-[0.28em] text-zinc-500">AUTO SALON</div>
             <div className="mt-1 text-[10px] font-medium tracking-[0.24em] text-zinc-400">VEHICLE OPERATIONS</div>
           </div>
         </div>

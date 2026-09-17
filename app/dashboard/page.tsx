@@ -62,7 +62,7 @@ export default function DashboardPage() {
         <div>
           <div className="text-xs uppercase tracking-[0.3em] text-zinc-500">Good morning, Admin</div>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">Vehicle Operations Overview</h1>
-          <p className="mt-1 text-sm text-zinc-600">Overview of vehicle operations across all Kramar locations.</p>
+          <p className="mt-1 text-sm text-zinc-600">Overview of vehicle operations across all demo locations.</p>
         </div>
         <div className="inline-flex rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.26em] text-zinc-600">
           DEMO ENVIRONMENT · SAMPLE DATA
@@ -183,7 +183,7 @@ export default function DashboardPage() {
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-lg font-semibold text-zinc-900">Location Overview</h2>
-              <p className="text-sm text-zinc-500">Operational performance by Kramar site.</p>
+              <p className="text-sm text-zinc-500">Operational performance by site.</p>
             </div>
           </div>
           <div className="space-y-3">

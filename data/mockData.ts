@@ -76,7 +76,7 @@ const generatedVehicles: Vehicle[] = Array.from({ length: 40 }, (_, index) => {
 
   return {
     id: `veh-${seq}`,
-    demoId: `KM-DEMO-${seq}`,
+    demoId: `AUTO-DEMO-${seq}`,
     brand: vehicleBrand,
     model: template.model,
     year: template.year + (index % 2),
@@ -129,7 +129,7 @@ const transportRecords: TransportRecord[] = Array.from({ length: 15 }, (_, index
     origin: index % 2 === 0 ? "Germany" : "Austria",
     destination: index % 3 === 0 ? "Sarajevo" : index % 3 === 1 ? "Ljubuški" : "Banja Luka",
     driver: teamMembers[index % teamMembers.length].name,
-    company: ["Kramar Logistics", "Adria Auto Freight", "Trans Europa Motors"][index % 3],
+    company: ["Adria Auto Freight", "Trans Europa Motors", "Balkan Vehicle Transport"][index % 3],
     eta,
     status,
     delayReason: status === "Delayed" ? "Border inspection delay" : undefined,
