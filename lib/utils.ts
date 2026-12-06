@@ -1,58 +1,65 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { CurrencyCode } from "@/data/types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatCurrency(value: number) {
-  return new Intl.NumberFormat("en-IE", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0,
-  }).format(value);
+const NBSP = " ";
+
+const CURRENCY_SUFFIX: Record<CurrencyCode, string> = {
+  BAM: "KM",
+  EUR: "EUR",
+  CHF: "CHF",
+};
+
+function groupThousands(digits: string) {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-export function formatDate(date: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(date));
+/** Bosnian number format: 15.500 and 1.234,56. Independent of ICU so server and browser always agree. */
+export function formatNumber(value: number, decimals = 0) {
+  if (!Number.isFinite(value)) return "–";
+  const fixed = Math.abs(value).toFixed(decimals);
+  const [integer, fraction] = fixed.split(".");
+  const sign = value < 0 && Number(fixed) !== 0 ? "−" : "";
+  return `${sign}${groupThousands(integer)}${fraction ? `,${fraction}` : ""}`;
 }
 
-export function formatDateTime(date: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
+/** 15.500 KM, 24.900 EUR, 8.200 CHF */
+export function formatMoney(value: number, currency: CurrencyCode = "BAM", decimals = 0) {
+  if (!Number.isFinite(value)) return "–";
+  return `${formatNumber(value, decimals)}${NBSP}${CURRENCY_SUFFIX[currency]}`;
 }
 
-export function statusTone(status: string) {
-  const palette: Record<string, string> = {
-    AVAILABLE: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-    RESERVED: "bg-amber-500/10 text-amber-600 border-amber-500/20",
-    "IN TRANSIT": "bg-sky-500/10 text-sky-600 border-sky-500/20",
-    CUSTOMS: "bg-violet-500/10 text-violet-600 border-violet-500/20",
-    INSPECTION: "bg-orange-500/10 text-orange-600 border-orange-500/20",
-    PREPARATION: "bg-cyan-500/10 text-cyan-600 border-cyan-500/20",
-    "READY FOR DELIVERY": "bg-indigo-500/10 text-indigo-600 border-indigo-500/20",
-    DELIVERED: "bg-neutral-700 text-neutral-100 border-neutral-600",
-    BLOCKED: "bg-red-500/10 text-red-600 border-red-500/20",
-    REPAIR: "bg-rose-500/10 text-rose-600 border-rose-500/20",
-    CONTRACT: "bg-fuchsia-500/10 text-fuchsia-600 border-fuchsia-500/20",
-    PAYMENT: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-    "READY FOR TRANSPORT": "bg-slate-500/10 text-slate-600 border-slate-500/20",
-    PURCHASED: "bg-zinc-500/10 text-zinc-600 border-zinc-500/20",
-    SOURCING: "bg-stone-500/10 text-stone-600 border-stone-500/20",
-    ARRIVED: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
-    "To Do": "bg-slate-500/10 text-slate-600 border-slate-500/20",
-    "In Progress": "bg-amber-500/10 text-amber-600 border-amber-500/20",
-    Completed: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-  };
+export function formatKm(value: number) {
+  return `${formatNumber(value)}${NBSP}km`;
+}
 
-  return palette[status] ?? "bg-slate-500/10 text-slate-600 border-slate-500/20";
+export function formatPercent(value: number, decimals = 1) {
+  if (!Number.isFinite(value)) return "–";
+  return `${formatNumber(value, decimals)}${NBSP}%`;
+}
+
+function pad(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+/** 05.12.2026 (UTC, so server and browser render the same text). */
+export function formatDate(iso: string) {
+  const date = new Date(iso);
+  return `${pad(date.getUTCDate())}.${pad(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`;
+}
+
+export function formatDateTime(iso: string) {
+  const date = new Date(iso);
+  return `${formatDate(iso)} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+}
+
+const MONTHS_SHORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+
+export function monthLabel(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return `${MONTHS_SHORT[month - 1]} ${String(year).slice(2)}`;
 }

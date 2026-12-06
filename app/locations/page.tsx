@@ -1,40 +1,53 @@
 "use client";
 
 import Link from "next/link";
-import { useAppStore } from "@/components/app-state-provider";
+import { EmptyState, PageHeader, Panel, Table, Td, Th } from "@/components/ui";
+import { INVENTORY_STATUSES } from "@/lib/finance";
+import { useAppStore } from "@/lib/store";
+import { formatNumber } from "@/lib/utils";
 
 export default function LocationsPage() {
-  const { locations, vehicles } = useAppStore();
+  const locations = useAppStore((s) => s.locations);
+  const vehicles = useAppStore((s) => s.vehicles);
+  const teamMembers = useAppStore((s) => s.teamMembers);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6">
-        <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Operations map</div>
-        <h1 className="mt-2 text-2xl font-semibold text-zinc-900">Locations</h1>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        {locations.map((location) => {
-          const assigned = vehicles.filter((vehicle) => vehicle.locationId === location.id);
-          return (
-            <Link href={`/locations/${location.id}`} key={location.id} className="card-surface block p-5 transition hover:-translate-y-0.5 hover:shadow-md">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <div className="text-lg font-semibold text-zinc-900">{location.name}</div>
-                  <div className="text-sm text-zinc-500">{location.city}</div>
-                </div>
-                <div className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-zinc-600">{location.manager}</div>
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-sm text-zinc-700">
-                <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Inventory</div><div className="mt-1 font-semibold text-zinc-900">{assigned.length}</div></div>
-                <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Capacity</div><div className="mt-1 font-semibold text-zinc-900">{location.capacity}</div></div>
-                <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Available</div><div className="mt-1 font-semibold text-zinc-900">{assigned.filter((v) => v.status === "AVAILABLE").length}</div></div>
-                <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Ready</div><div className="mt-1 font-semibold text-zinc-900">{assigned.filter((v) => v.status === "READY FOR DELIVERY").length}</div></div>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-    </div>
+    <>
+      <PageHeader title="Lokacije" description="Salon i skladišta u BiH. Broj vozila se računa iz evidencije vozila." />
+      <Panel>
+        {locations.length === 0 ? (
+          <EmptyState title="Nema lokacija" />
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Lokacija</Th>
+                <Th>Voditelj</Th>
+                <Th align="right">Vozila</Th>
+                <Th align="right">Kapacitet</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {locations.map((l) => {
+                const count = vehicles.filter((v) => v.locationId === l.id && INVENTORY_STATUSES.includes(v.status)).length;
+                return (
+                  <tr key={l.id} className="hover:bg-raised/40">
+                    <Td>
+                      <Link href={`/locations/${l.id}`} className="font-medium hover:text-accent-strong">
+                        {l.name}
+                      </Link>
+                      <div className="text-xs text-muted">{l.city}</div>
+                    </Td>
+                    <Td className="text-muted">{teamMembers.find((m) => m.id === l.managerId)?.name}</Td>
+                    <Td align="right">{formatNumber(count)}</Td>
+                    <Td align="right">{formatNumber(l.capacity)}</Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        )}
+      </Panel>
+    </>
   );
 }

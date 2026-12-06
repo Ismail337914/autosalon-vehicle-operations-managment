@@ -1,51 +1,81 @@
 "use client";
 
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { useAppStore } from "@/components/app-state-provider";
+import { useParams } from "next/navigation";
+import { Badge, Button, EmptyState, MetricStrip, PageHeader, Panel, Table, Td, Th } from "@/components/ui";
+import { INVENTORY_STATUSES } from "@/lib/finance";
+import { vehicleStatusLabels, vehicleStatusTone } from "@/lib/labels";
+import { useAppStore } from "@/lib/store";
+import { formatKm, formatMoney } from "@/lib/utils";
 
-export default function LocationDetailPage({ params }: { params: { id: string } }) {
-  const { locations, vehicles } = useAppStore();
-  const location = locations.find((item) => item.id === params.id);
-  if (!location) return notFound();
+export default function LocationDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const locations = useAppStore((s) => s.locations);
+  const vehicles = useAppStore((s) => s.vehicles);
+  const teamMembers = useAppStore((s) => s.teamMembers);
+  const location = locations.find((l) => l.id === id);
 
-  const assignedVehicles = vehicles.filter((vehicle) => vehicle.locationId === location.id);
+  if (!location) {
+    return (
+      <Panel>
+        <EmptyState
+          title="Lokacija nije pronađena"
+          action={
+            <Link href="/locations">
+              <Button>Nazad na lokacije</Button>
+            </Link>
+          }
+        />
+      </Panel>
+    );
+  }
+
+  const here = vehicles.filter((v) => v.locationId === location.id && INVENTORY_STATUSES.includes(v.status));
+  const team = teamMembers.filter((m) => m.locationId === location.id);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6">
-        <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Location detail</div>
-        <h1 className="mt-2 text-2xl font-semibold text-zinc-900">{location.name}</h1>
-        <p className="mt-1 text-sm text-zinc-500">{location.city} · Demo manager: {location.manager}</p>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="card-surface p-5">
-          <div className="grid grid-cols-2 gap-3 text-sm text-zinc-700">
-            <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Capacity</div><div className="mt-2 font-semibold text-zinc-900">{location.capacity}</div></div>
-            <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Current inventory</div><div className="mt-2 font-semibold text-zinc-900">{assignedVehicles.length}</div></div>
-            <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Available</div><div className="mt-2 font-semibold text-zinc-900">{assignedVehicles.filter((v) => v.status === "AVAILABLE").length}</div></div>
-            <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Reserved</div><div className="mt-2 font-semibold text-zinc-900">{assignedVehicles.filter((v) => v.status === "RESERVED").length}</div></div>
-            <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Preparation</div><div className="mt-2 font-semibold text-zinc-900">{assignedVehicles.filter((v) => v.status === "PREPARATION").length}</div></div>
-            <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">In transit</div><div className="mt-2 font-semibold text-zinc-900">{assignedVehicles.filter((v) => v.status === "IN TRANSIT").length}</div></div>
-          </div>
-        </div>
-
-        <div className="card-surface p-5">
-          <div className="mb-4 text-xs uppercase tracking-[0.2em] text-zinc-500">Inventory</div>
-          <div className="space-y-3">
-            {assignedVehicles.slice(0, 8).map((vehicle) => (
-              <Link key={vehicle.id} href={`/vehicles/${vehicle.id}`} className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                <div>
-                  <div className="font-medium text-zinc-900">{vehicle.brand} {vehicle.model}</div>
-                  <div className="text-xs text-zinc-500">{vehicle.demoId}</div>
-                </div>
-                <div className="text-xs uppercase tracking-[0.18em] text-zinc-500">{vehicle.status}</div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+    <>
+      <PageHeader title={location.name} description={location.city} />
+      <MetricStrip
+        className="mb-4 sm:grid-cols-3"
+        items={[
+          { label: "Vozila na lokaciji", value: String(here.length) },
+          { label: "Kapacitet", value: String(location.capacity) },
+          { label: "Zaposleni", value: String(team.length), hint: `Voditelj: ${teamMembers.find((m) => m.id === location.managerId)?.name ?? "–"}` },
+        ]}
+      />
+      <Panel>
+        {here.length === 0 ? (
+          <EmptyState title="Trenutno nema vozila na ovoj lokaciji" />
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Vozilo</Th>
+                <Th>Status</Th>
+                <Th align="right">Kilometraža</Th>
+                <Th align="right">Procjena prodaje</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {here.map((v) => (
+                <tr key={v.id}>
+                  <Td>
+                    <Link href={`/vehicles/${v.id}`} className="font-medium hover:text-accent-strong">
+                      {v.brand} {v.model} {v.year}
+                    </Link>
+                  </Td>
+                  <Td>
+                    <Badge tone={vehicleStatusTone[v.status]}>{vehicleStatusLabels[v.status]}</Badge>
+                  </Td>
+                  <Td align="right">{formatKm(v.mileageKm)}</Td>
+                  <Td align="right">{formatMoney(v.estimatedResalePrice, v.resaleCurrency)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Panel>
+    </>
   );
 }

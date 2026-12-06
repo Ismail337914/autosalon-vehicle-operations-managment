@@ -1,102 +1,179 @@
 "use client";
 
+import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
-import { useAppStore } from "@/components/app-state-provider";
-import { statusTone } from "@/lib/utils";
+import { Badge, Button, EmptyState, Field, Input, Modal, PageHeader, Panel, Select, Table, Td, Th } from "@/components/ui";
+import type { TaskPriority, TaskStatus } from "@/data/types";
+import { taskPriorityLabels, taskPriorityTone, taskStatusLabels } from "@/lib/labels";
+import { useAppStore } from "@/lib/store";
+import { formatDate } from "@/lib/utils";
 
 export default function TasksPage() {
-  const { tasks, vehicles, createTask, updateTaskStatus } = useAppStore();
-  const [showCreate, setShowCreate] = useState(false);
+  const tasks = useAppStore((s) => s.tasks);
+  const vehicles = useAppStore((s) => s.vehicles);
+  const teamMembers = useAppStore((s) => s.teamMembers);
+  const createTask = useAppStore((s) => s.createTask);
+  const updateTaskStatus = useAppStore((s) => s.updateTaskStatus);
+  const [filter, setFilter] = useState<"open" | "all">("open");
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ title: "", vehicleId: "", assigneeId: "", priority: "medium" as TaskPriority, dueDate: "" });
+  const [error, setError] = useState("");
+
+  const rows = tasks
+    .filter((t) => filter === "all" || t.status !== "completed")
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+  const submit = () => {
+    if (!form.title.trim()) return setError("Unesite naziv zadatka.");
+    if (!form.assigneeId) return setError("Odaberite zaduženu osobu.");
+    if (!form.dueDate) return setError("Odaberite rok.");
+    createTask({
+      title: form.title.trim(),
+      vehicleId: form.vehicleId || undefined,
+      assigneeId: form.assigneeId,
+      priority: form.priority,
+      dueDate: form.dueDate,
+    });
+    setForm({ title: "", vehicleId: "", assigneeId: "", priority: "medium", dueDate: "" });
+    setError("");
+    setOpen(false);
+  };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex items-end justify-between">
-        <div>
-          <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Operations</div>
-          <h1 className="mt-2 text-2xl font-semibold text-zinc-900">Tasks</h1>
-        </div>
-        <button onClick={() => setShowCreate(true)} className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white">Create Task</button>
-      </div>
-
-      <div className="card-surface overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="bg-zinc-50 text-xs uppercase tracking-[0.2em] text-zinc-500">
+    <>
+      <PageHeader
+        title="Zadaci"
+        description="Operativni zadaci vezani uz vozila i transport."
+        actions={
+          <>
+            <Select value={filter} onChange={(e) => setFilter(e.target.value as "open" | "all")} aria-label="Prikaz zadataka" className="w-44">
+              <option value="open">Samo otvoreni</option>
+              <option value="all">Svi zadaci</option>
+            </Select>
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Novi zadatak
+            </Button>
+          </>
+        }
+      />
+      <Panel>
+        {rows.length === 0 ? (
+          <EmptyState title="Nema zadataka" text="Kreirajte novi zadatak ili promijenite prikaz." />
+        ) : (
+          <Table>
+            <thead>
               <tr>
-                <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">Vehicle</th>
-                <th className="px-4 py-3">Assignee</th>
-                <th className="px-4 py-3">Priority</th>
-                <th className="px-4 py-3">Due date</th>
-                <th className="px-4 py-3">Status</th>
+                <Th>Zadatak</Th>
+                <Th>Vozilo</Th>
+                <Th>Zadužen</Th>
+                <Th>Rok</Th>
+                <Th>Prioritet</Th>
+                <Th>Status</Th>
               </tr>
             </thead>
             <tbody>
-              {tasks.map((task) => {
-                const vehicle = vehicles.find((item) => item.id === task.vehicleId);
+              {rows.map((t) => {
+                const v = vehicles.find((x) => x.id === t.vehicleId);
                 return (
-                  <tr key={task.id} className="border-t border-zinc-200">
-                    <td className="px-4 py-3 font-medium text-zinc-900">{task.title}</td>
-                    <td className="px-4 py-3 text-zinc-700">{vehicle ? `${vehicle.brand} ${vehicle.model}` : "Unknown"}</td>
-                    <td className="px-4 py-3 text-zinc-700">{task.assignee}</td>
-                    <td className="px-4 py-3 text-zinc-700">{task.priority}</td>
-                    <td className="px-4 py-3 text-zinc-700">{new Date(task.dueDate).toLocaleDateString("en-GB")}</td>
-                    <td className="px-4 py-3">
-                      <select value={task.status} onChange={(event) => updateTaskStatus(task.id, event.target.value as any)} className={`rounded-lg border px-2 py-1 text-xs ${statusTone(task.status)}`}>
-                        <option value="To Do">To Do</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Completed">Completed</option>
-                      </select>
-                    </td>
+                  <tr key={t.id}>
+                    <Td className={t.status === "completed" ? "text-muted line-through" : ""}>{t.title}</Td>
+                    <Td>
+                      {v ? (
+                        <Link href={`/vehicles/${v.id}`} className="text-muted hover:text-accent-strong">
+                          {v.brand} {v.model}
+                        </Link>
+                      ) : (
+                        <span className="text-subtle">–</span>
+                      )}
+                    </Td>
+                    <Td className="text-muted">{teamMembers.find((m) => m.id === t.assigneeId)?.name}</Td>
+                    <Td>{formatDate(t.dueDate)}</Td>
+                    <Td>
+                      <Badge tone={taskPriorityTone[t.priority]}>{taskPriorityLabels[t.priority]}</Badge>
+                    </Td>
+                    <Td>
+                      <Select
+                        value={t.status}
+                        onChange={(e) => updateTaskStatus(t.id, e.target.value as TaskStatus)}
+                        aria-label={`Status zadatka ${t.title}`}
+                        className="h-8 w-36 text-[13px]"
+                      >
+                        {Object.entries(taskStatusLabels).map(([k, l]) => (
+                          <option key={k} value={k}>
+                            {l}
+                          </option>
+                        ))}
+                      </Select>
+                    </Td>
                   </tr>
                 );
               })}
             </tbody>
-          </table>
-        </div>
-      </div>
+          </Table>
+        )}
+      </Panel>
 
-      {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="mb-4">
-              <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">New task</div>
-              <h2 className="mt-1 text-xl font-semibold">Create operational task</h2>
-            </div>
-            <div className="space-y-3">
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" defaultValue="Prepare BMW X5 for delivery" />
-              <select className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm">
-                {vehicles.slice(0, 5).map((vehicle) => (
-                  <option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model}</option>
+      {open && (
+        <Modal
+          title="Novi zadatak"
+          onClose={() => setOpen(false)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                Odustani
+              </Button>
+              <Button variant="primary" onClick={submit}>
+                Kreiraj zadatak
+              </Button>
+            </>
+          }
+        >
+          <Field label="Naziv">
+            <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          </Field>
+          <Field label="Vozilo (nije obavezno)">
+            <Select value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}>
+              <option value="">Bez vozila</option>
+              {vehicles.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.brand} {v.model} {v.year}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Zadužena osoba">
+              <Select value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
+                <option value="">Odaberite</option>
+                {teamMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
                 ))}
-              </select>
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" defaultValue="Marko P." />
-              <select className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm">
-                <option>High</option>
-                <option>Medium</option>
-                <option>Low</option>
-                <option>Critical</option>
-              </select>
-              <input type="date" className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" defaultValue="2026-09-19" />
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button onClick={() => setShowCreate(false)} className="rounded-lg border border-zinc-200 px-3 py-2 text-sm">Cancel</button>
-              <button onClick={() => {
-                const vehicleId = vehicles[0]?.id ?? "veh-001";
-                createTask({
-                  title: "Prepare BMW X5 for delivery",
-                  vehicleId,
-                  assignee: "Marko P.",
-                  priority: "High",
-                  dueDate: "2026-09-19T00:00:00Z",
-                  status: "To Do",
-                });
-                setShowCreate(false);
-              }} className="rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white">Create</button>
-            </div>
+              </Select>
+            </Field>
+            <Field label="Prioritet">
+              <Select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as TaskPriority })}>
+                {Object.entries(taskPriorityLabels).map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </div>
-        </div>
+          <Field label="Rok">
+            <Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
+          </Field>
+          {error && (
+            <p role="alert" className="text-[13px] text-danger">
+              {error}
+            </p>
+          )}
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

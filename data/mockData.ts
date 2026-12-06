@@ -1,300 +1,333 @@
 import type {
   ActivityRecord,
   AppData,
-  InspectionRecord,
+  DocumentItem,
+  FuelType,
   Location,
+  Repair,
   Sale,
+  StatusHistoryEntry,
   TaskItem,
+  TaskPriority,
+  TaskStatus,
   TeamMember,
+  Transmission,
   TransportRecord,
   Vehicle,
+  VehicleStatus,
 } from "@/data/types";
+import { journeyPath } from "@/data/types";
+import { EUR_TO_BAM } from "@/lib/finance";
+import { documentTypeLabels, vehicleStatusLabels } from "@/lib/labels";
 
-const vehicleTemplates = [
-  { brand: "BMW", model: "X5 xDrive30d", year: 2026, mileage: 18400, fuel: "Diesel", transmission: "Automatic", power: "286 hp", price: 58900, status: "IN TRANSIT", locationId: "sarajevo", salespersonId: "sp-1" },
-  { brand: "Audi", model: "Q5 2.0 TDI", year: 2025, mileage: 23600, fuel: "Diesel", transmission: "Automatic", power: "204 hp", price: 46800, status: "AVAILABLE", locationId: "ljubuski", salespersonId: "sp-2" },
-  { brand: "Mercedes-Benz", model: "GLC 220d", year: 2024, mileage: 31800, fuel: "Diesel", transmission: "Automatic", power: "197 hp", price: 44250, status: "INSPECTION", locationId: "banja-luka", salespersonId: "sp-3" },
-  { brand: "Volkswagen", model: "Touareg R-Line", year: 2025, mileage: 20550, fuel: "Diesel", transmission: "Automatic", power: "231 hp", price: 53100, status: "PREPARATION", locationId: "ljubuski", salespersonId: "sp-4" },
-  { brand: "Škoda", model: "Superb 2.0 TDI", year: 2023, mileage: 57100, fuel: "Diesel", transmission: "Automatic", power: "150 hp", price: 27800, status: "READY FOR DELIVERY", locationId: "sarajevo", salespersonId: "sp-5" },
-  { brand: "Porsche", model: "Macan S", year: 2025, mileage: 14200, fuel: "Petrol", transmission: "Automatic", power: "265 hp", price: 74600, status: "RESERVED", locationId: "ljubuski", salespersonId: "sp-6" },
-  { brand: "Volvo", model: "XC60 Recharge", year: 2024, mileage: 22450, fuel: "Hybrid", transmission: "Automatic", power: "455 hp", price: 61400, status: "ARRIVED", locationId: "sarajevo", salespersonId: "sp-7" },
-  { brand: "Toyota", model: "RAV4 Hybrid", year: 2025, mileage: 19120, fuel: "Hybrid", transmission: "Automatic", power: "218 hp", price: 41200, status: "AVAILABLE", locationId: "banja-luka", salespersonId: "sp-8" },
-  { brand: "Peugeot", model: "3008 GT Line", year: 2024, mileage: 28700, fuel: "Diesel", transmission: "Automatic", power: "130 hp", price: 33600, status: "CUSTOMS", locationId: "sarajevo", salespersonId: "sp-9" },
-  { brand: "Renault", model: "Megane E-Tech", year: 2025, mileage: 17080, fuel: "Electric", transmission: "Automatic", power: "218 hp", price: 35400, status: "PAYMENT", locationId: "ljubuski", salespersonId: "sp-10" },
-  { brand: "BMW", model: "3 Series 330i", year: 2025, mileage: 16040, fuel: "Petrol", transmission: "Automatic", power: "258 hp", price: 43650, status: "AVAILABLE", locationId: "banja-luka", salespersonId: "sp-1" },
-  { brand: "Audi", model: "A6 Avant 40 TDI", year: 2024, mileage: 34400, fuel: "Diesel", transmission: "Automatic", power: "204 hp", price: 50120, status: "PURCHASED", locationId: "sarajevo", salespersonId: "sp-2" },
-  { brand: "Mercedes-Benz", model: "E-Class 220d", year: 2023, mileage: 48200, fuel: "Diesel", transmission: "Automatic", power: "197 hp", price: 47490, status: "DELIVERED", locationId: "ljubuski", salespersonId: "sp-3" },
-  { brand: "Volkswagen", model: "Golf GTI", year: 2025, mileage: 12100, fuel: "Petrol", transmission: "Automatic", power: "245 hp", price: 39500, status: "RESERVED", locationId: "sarajevo", salespersonId: "sp-4" },
-  { brand: "Škoda", model: "Octavia RS", year: 2024, mileage: 28350, fuel: "Petrol", transmission: "Manual", power: "245 hp", price: 31800, status: "IN TRANSIT", locationId: "banja-luka", salespersonId: "sp-5" },
-  { brand: "Porsche", model: "Cayenne", year: 2026, mileage: 9700, fuel: "Diesel", transmission: "Automatic", power: "340 hp", price: 84200, status: "AVAILABLE", locationId: "ljubuski", salespersonId: "sp-6" },
-  { brand: "Volvo", model: "V60 Cross Country", year: 2025, mileage: 24620, fuel: "Hybrid", transmission: "Automatic", power: "310 hp", price: 47900, status: "BLOCKED", locationId: "sarajevo", salespersonId: "sp-7" },
-  { brand: "Toyota", model: "Corolla Hybrid", year: 2024, mileage: 26180, fuel: "Hybrid", transmission: "Automatic", power: "140 hp", price: 28400, status: "ARRIVED", locationId: "banja-luka", salespersonId: "sp-8" },
-  { brand: "Peugeot", model: "508 SW", year: 2025, mileage: 19380, fuel: "Diesel", transmission: "Automatic", power: "180 hp", price: 33200, status: "READY FOR TRANSPORT", locationId: "ljubuski", salespersonId: "sp-9" },
-  { brand: "Renault", model: "Austral E-Tech", year: 2026, mileage: 11800, fuel: "Electric", transmission: "Automatic", power: "214 hp", price: 39600, status: "INSPECTION", locationId: "sarajevo", salespersonId: "sp-10" },
-];
+// Demonstration data only. Amounts follow simple deterministic patterns; they are
+// NOT customs or tax calculations. All names are fictional.
 
-const statusCycle: Array<Vehicle["status"]> = [
-  "AVAILABLE",
-  "RESERVED",
-  "CONTRACT",
-  "PAYMENT",
-  "READY FOR DELIVERY",
-  "DELIVERED",
-  "IN TRANSIT",
-  "ARRIVED",
-  "INSPECTION",
-  "PREPARATION",
-  "AVAILABLE",
-  "BLOCKED",
-  "REPAIR",
-  "CUSTOMS",
-  "READY FOR TRANSPORT",
-  "PURCHASED",
-];
-
-const locationMap = ["ljubuski", "sarajevo", "banja-luka"] as const;
-
-const brandPrefixes: Record<string, string> = {
-  BMW: "WBA",
-  Audi: "WAU",
-  "Mercedes-Benz": "WDB",
-  Volkswagen: "WVW",
-  "Škoda": "TMB",
-  Porsche: "WP0",
-  Volvo: "YV1",
-  Toyota: "JTE",
-  Peugeot: "VF3",
-  Renault: "VF1",
-};
-
-const generatedVehicles: Vehicle[] = Array.from({ length: 40 }, (_, index) => {
-  const template = vehicleTemplates[index % vehicleTemplates.length];
-  const seq = String(index + 1).padStart(3, "0");
-  const status = statusCycle[index % statusCycle.length];
-  const vehicleBrand = template.brand;
-  const brandPrefix = brandPrefixes[vehicleBrand] ?? "DEM";
-
-  return {
-    id: `veh-${seq}`,
-    demoId: `AUTO-DEMO-${seq}`,
-    brand: vehicleBrand,
-    model: template.model,
-    year: template.year + (index % 2),
-    mileage: template.mileage + index * 240,
-    fuel: template.fuel,
-    transmission: template.transmission,
-    power: template.power,
-    vin: `DEMO-${brandPrefix}-${template.model.replace(/\s+/g, "-").toUpperCase()}-${seq}`,
-    purchasePrice: template.price * 0.8,
-    transportCost: 1200 + (index % 5) * 180,
-    preparationCost: 550 + (index % 6) * 120,
-    otherCosts: 220 + (index % 4) * 80,
-    salePrice: template.price,
-    status,
-    locationId: locationMap[index % 3],
-    salespersonId: `sp-${((index % 10) + 1).toString()}`,
-    image: `/${vehicleBrand.toLowerCase()}-${index + 1}.png`,
-    createdAt: "2026-08-12T09:00:00Z",
-    updatedAt: new Date(2026, 8, 10 + (index % 18), 10, 30).toISOString(),
-    customerId: index % 4 === 0 ? "Customer #10482" : index % 4 === 1 ? "Customer #10517" : index % 4 === 2 ? "Customer #10531" : undefined,
-  };
-});
+const DAY = 86_400_000;
+const STEP_DAYS = 5;
+const DEMO_TODAY = Date.UTC(2026, 11, 6, 9);
+const at = (ms: number) => new Date(ms).toISOString();
 
 const locations: Location[] = [
-  { id: "ljubuski", name: "Ljubuški", city: "Ljubuški", manager: "Amar K.", capacity: 214, vehicleIds: generatedVehicles.filter((v) => v.locationId === "ljubuski").map((v) => v.id) },
-  { id: "sarajevo", name: "Sarajevo", city: "Sarajevo", manager: "Marko P.", capacity: 260, vehicleIds: generatedVehicles.filter((v) => v.locationId === "sarajevo").map((v) => v.id) },
-  { id: "banja-luka", name: "Banja Luka", city: "Banja Luka", manager: "Ivan M.", capacity: 180, vehicleIds: generatedVehicles.filter((v) => v.locationId === "banja-luka").map((v) => v.id) },
+  { id: "ljubuski", name: "Ljubuški", city: "Ljubuški", managerId: "tm-5", capacity: 40 },
+  { id: "sarajevo", name: "Sarajevo", city: "Sarajevo", managerId: "tm-2", capacity: 60 },
+  { id: "banja-luka", name: "Banja Luka", city: "Banja Luka", managerId: "tm-4", capacity: 30 },
 ];
 
 const teamMembers: TeamMember[] = [
-  { id: "sp-1", name: "Lejla H.", role: "Sales Agent", location: "Sarajevo", activeTasks: 4, vehiclesAssigned: 9 },
-  { id: "sp-2", name: "Nina R.", role: "Sales Manager", location: "Ljubuški", activeTasks: 5, vehiclesAssigned: 7 },
-  { id: "sp-3", name: "Dino S.", role: "Operations Manager", location: "Banja Luka", activeTasks: 3, vehiclesAssigned: 5 },
-  { id: "sp-4", name: "Adnan K.", role: "Transport Coordinator", location: "Sarajevo", activeTasks: 8, vehiclesAssigned: 6 },
-  { id: "sp-5", name: "Mirza O.", role: "Location Manager", location: "Ljubuški", activeTasks: 2, vehiclesAssigned: 4 },
-  { id: "sp-6", name: "Haris V.", role: "Sales Agent", location: "Sarajevo", activeTasks: 4, vehiclesAssigned: 7 },
-  { id: "sp-7", name: "Ena T.", role: "Operations Manager", location: "Banja Luka", activeTasks: 6, vehiclesAssigned: 8 },
-  { id: "sp-8", name: "Tarik M.", role: "Sales Agent", location: "Ljubuški", activeTasks: 3, vehiclesAssigned: 5 },
-  { id: "sp-9", name: "Samir B.", role: "Location Manager", location: "Sarajevo", activeTasks: 4, vehiclesAssigned: 6 },
-  { id: "sp-10", name: "Ana P.", role: "Admin", location: "Sarajevo", activeTasks: 1, vehiclesAssigned: 2 },
+  { id: "tm-1", name: "Armin Delić", role: "owner", locationId: "sarajevo" },
+  { id: "tm-2", name: "Lejla Hadžić", role: "manager", locationId: "sarajevo" },
+  { id: "tm-3", name: "Nina Ramić", role: "sales", locationId: "ljubuski" },
+  { id: "tm-4", name: "Dino Selimović", role: "operations", locationId: "banja-luka" },
+  { id: "tm-5", name: "Adnan Kovač", role: "operations", locationId: "ljubuski" },
+  { id: "tm-6", name: "Mirza Osmanović", role: "sales", locationId: "sarajevo" },
+  { id: "tm-7", name: "Ena Tahirović", role: "finance", locationId: "sarajevo" },
 ];
 
-const transportRecords: TransportRecord[] = Array.from({ length: 15 }, (_, index) => {
-  const vehicle = generatedVehicles[(index * 3) % generatedVehicles.length];
-  const status: TransportRecord["status"] = index % 4 === 0 ? "Delayed" : index % 4 === 1 ? "On Time" : "Arrived";
-  const eta = new Date(2026, 8, 18 + index).toISOString();
-  return {
-    id: `trans-${String(index + 1).padStart(2, "0")}`,
-    vehicleId: vehicle.id,
-    origin: index % 2 === 0 ? "Germany" : "Austria",
-    destination: index % 3 === 0 ? "Sarajevo" : index % 3 === 1 ? "Ljubuški" : "Banja Luka",
-    driver: teamMembers[index % teamMembers.length].name,
-    company: ["Adria Auto Freight", "Trans Europa Motors", "Balkan Vehicle Transport"][index % 3],
-    eta,
+interface Template {
+  brand: string;
+  model: string;
+  year: number;
+  mileageKm: number;
+  engineCc?: number;
+  fuel: FuelType;
+  transmission: Transmission;
+  horsepower: number;
+  bodyType: string;
+  color: string;
+  country: string;
+  purchaseEur: number;
+  status: VehicleStatus;
+}
+
+const templates: Template[] = [
+  { brand: "BMW", model: "320d xDrive", year: 2021, mileageKm: 94200, engineCc: 1995, fuel: "diesel", transmission: "automatic", horsepower: 190, bodyType: "Limuzina", color: "Crna", country: "Njemačka", purchaseEur: 21900, status: "sold" },
+  { brand: "Audi", model: "A4 Avant 2.0 TDI", year: 2020, mileageKm: 118500, engineCc: 1968, fuel: "diesel", transmission: "automatic", horsepower: 150, bodyType: "Karavan", color: "Siva", country: "Njemačka", purchaseEur: 18400, status: "sold" },
+  { brand: "Volkswagen", model: "Golf 8 2.0 TDI", year: 2021, mileageKm: 76300, engineCc: 1968, fuel: "diesel", transmission: "manual", horsepower: 115, bodyType: "Hatchback", color: "Bijela", country: "Njemačka", purchaseEur: 17200, status: "sold" },
+  { brand: "Škoda", model: "Octavia Combi 2.0 TDI", year: 2022, mileageKm: 82100, engineCc: 1968, fuel: "diesel", transmission: "automatic", horsepower: 150, bodyType: "Karavan", color: "Srebrena", country: "Austrija", purchaseEur: 17900, status: "sold" },
+  { brand: "Mercedes-Benz", model: "C 220 d", year: 2020, mileageKm: 109800, engineCc: 1950, fuel: "diesel", transmission: "automatic", horsepower: 194, bodyType: "Limuzina", color: "Crna", country: "Njemačka", purchaseEur: 23400, status: "ready_for_sale" },
+  { brand: "Volvo", model: "XC60 B4", year: 2021, mileageKm: 69400, engineCc: 1969, fuel: "diesel", transmission: "automatic", horsepower: 197, bodyType: "SUV", color: "Plava", country: "Njemačka", purchaseEur: 28900, status: "ready_for_sale" },
+  { brand: "BMW", model: "X3 xDrive20d", year: 2020, mileageKm: 101300, engineCc: 1995, fuel: "diesel", transmission: "automatic", horsepower: 190, bodyType: "SUV", color: "Siva", country: "Austrija", purchaseEur: 27600, status: "ready_for_sale" },
+  { brand: "Audi", model: "Q5 40 TDI", year: 2021, mileageKm: 88700, engineCc: 1968, fuel: "diesel", transmission: "automatic", horsepower: 204, bodyType: "SUV", color: "Bijela", country: "Njemačka", purchaseEur: 30400, status: "ready_for_sale" },
+  { brand: "Toyota", model: "RAV4 Hybrid", year: 2021, mileageKm: 64500, engineCc: 2487, fuel: "hybrid", transmission: "automatic", horsepower: 222, bodyType: "SUV", color: "Crvena", country: "Njemačka", purchaseEur: 27100, status: "reserved" },
+  { brand: "Peugeot", model: "3008 1.5 BlueHDi", year: 2021, mileageKm: 71200, engineCc: 1499, fuel: "diesel", transmission: "automatic", horsepower: 130, bodyType: "SUV", color: "Siva", country: "Njemačka", purchaseEur: 17800, status: "reserved" },
+  { brand: "Renault", model: "Megane E-Tech", year: 2022, mileageKm: 41800, fuel: "electric", transmission: "automatic", horsepower: 220, bodyType: "Hatchback", color: "Plava", country: "Njemačka", purchaseEur: 22300, status: "undergoing_repairs" },
+  { brand: "Škoda", model: "Superb Combi 2.0 TDI", year: 2019, mileageKm: 134600, engineCc: 1968, fuel: "diesel", transmission: "automatic", horsepower: 190, bodyType: "Karavan", color: "Crna", country: "Austrija", purchaseEur: 16900, status: "undergoing_repairs" },
+  { brand: "Volkswagen", model: "Passat Variant 2.0 TDI", year: 2020, mileageKm: 121400, engineCc: 1968, fuel: "diesel", transmission: "automatic", horsepower: 150, bodyType: "Karavan", color: "Siva", country: "Njemačka", purchaseEur: 17400, status: "customs_processing" },
+  { brand: "Mercedes-Benz", model: "GLC 220 d", year: 2020, mileageKm: 98600, engineCc: 1950, fuel: "diesel", transmission: "automatic", horsepower: 194, bodyType: "SUV", color: "Bijela", country: "Njemačka", purchaseEur: 31800, status: "in_transportation" },
+  { brand: "BMW", model: "520d Touring", year: 2021, mileageKm: 87900, engineCc: 1995, fuel: "diesel", transmission: "automatic", horsepower: 190, bodyType: "Karavan", color: "Crna", country: "Njemačka", purchaseEur: 29700, status: "in_transportation" },
+  { brand: "Audi", model: "A6 Avant 40 TDI", year: 2021, mileageKm: 79300, engineCc: 1968, fuel: "diesel", transmission: "automatic", horsepower: 204, bodyType: "Karavan", color: "Siva", country: "Austrija", purchaseEur: 33200, status: "awaiting_pickup" },
+  { brand: "Opel", model: "Astra 1.5 CDTI", year: 2021, mileageKm: 58700, engineCc: 1499, fuel: "diesel", transmission: "manual", horsepower: 122, bodyType: "Hatchback", color: "Bijela", country: "Njemačka", purchaseEur: 12800, status: "purchase_approved" },
+  { brand: "Ford", model: "Kuga 2.0 EcoBlue", year: 2021, mileageKm: 72400, engineCc: 1995, fuel: "diesel", transmission: "automatic", horsepower: 150, bodyType: "SUV", color: "Plava", country: "Austrija", purchaseEur: 19600, status: "potential_purchase" },
+];
+
+const VIN_PREFIX: Record<string, string> = {
+  BMW: "WBA",
+  Audi: "WAU",
+  "Mercedes-Benz": "WDD",
+  Volkswagen: "WVW",
+  "Škoda": "TMB",
+  Volvo: "YV1",
+  Toyota: "JTM",
+  Peugeot: "VF3",
+  Renault: "VF1",
+  Opel: "W0V",
+  Ford: "WF0",
+};
+
+// Vehicles that went through (or are in) a repair shop.
+const repairIndexes = new Set([1, 5, 8, 10, 11]);
+const locationIds = ["ljubuski", "sarajevo", "banja-luka"];
+const salesIds = ["tm-3", "tm-6"];
+const opsIds = ["tm-4", "tm-5"];
+
+function stepsFor(status: VehicleStatus, hadRepairs: boolean): VehicleStatus[] {
+  const end = journeyPath.indexOf(status);
+  return journeyPath
+    .slice(0, end + 1)
+    .filter((step) => step !== "undergoing_repairs" || status === "undergoing_repairs" || hadRepairs);
+}
+
+const vehicles: Vehicle[] = [];
+const statusHistory: StatusHistoryEntry[] = [];
+
+templates.forEach((t, i) => {
+  const id = `veh-${String(i + 1).padStart(3, "0")}`;
+  const hadRepairs = repairIndexes.has(i);
+  const steps = stepsFor(t.status, hadRepairs);
+  const createdMs = Date.UTC(2026, 5 + Math.floor(i / 3), 2 + ((i * 7) % 18), 9);
+  const dateOf = (status: VehicleStatus) => {
+    const k = steps.indexOf(status);
+    return k < 0 ? undefined : at(createdMs + k * STEP_DAYS * DAY);
+  };
+
+  steps.forEach((step, k) => {
+    statusHistory.push({
+      id: `sh-${id}-${k}`,
+      vehicleId: id,
+      from: k > 0 ? steps[k - 1] : undefined,
+      to: step,
+      changedAt: at(createdMs + k * STEP_DAYS * DAY),
+    });
+  });
+
+  const transportCost = (t.country === "Austrija" ? 700 : 800) + (i % 4) * 60;
+  const customsCost = 950 + ((i * 173) % 700);
+  const vatCost = 1900 + ((i * 311) % 1800);
+  const repairCost = hadRepairs ? 450 + ((i * 97) % 900) : 0;
+  const otherCosts = 150 + (i % 3) * 70;
+  const investmentEur = t.purchaseEur + transportCost + customsCost + vatCost + repairCost + otherCosts;
+  const estimatedResalePrice =
+    Math.round((investmentEur * EUR_TO_BAM * (1.11 + (i % 4) * 0.03)) / 100) * 100;
+  const arrived = steps.includes("arrived_in_bosnia");
+
+  vehicles.push({
+    id,
+    brand: t.brand,
+    model: t.model,
+    year: t.year,
+    mileageKm: t.mileageKm,
+    engineCc: t.engineCc,
+    fuel: t.fuel,
+    transmission: t.transmission,
+    horsepower: t.horsepower,
+    bodyType: t.bodyType,
+    color: t.color,
+    vin: `${VIN_PREFIX[t.brand]}TEST${String(i + 1).padStart(2, "0")}${String(480000 + i * 1373).padStart(8, "0")}`,
+    countryOfPurchase: t.country,
+    purchaseDate: dateOf("purchased"),
+    soldAt: dateOf("sold"),
+    currency: "EUR",
+    purchasePrice: t.purchaseEur,
+    transportCost,
+    customsCost,
+    vatCost,
+    repairCost,
+    otherCosts,
+    resaleCurrency: "BAM",
+    estimatedResalePrice,
+    actualSalePrice:
+      t.status === "sold"
+        ? Math.round((estimatedResalePrice * (0.97 + (i % 3) * 0.01)) / 100) * 100
+        : undefined,
+    status: t.status,
+    locationId: arrived ? locationIds[i % 3] : undefined,
+    salespersonId: arrived ? salesIds[i % 2] : undefined,
+    createdAt: at(createdMs),
+    updatedAt: at(createdMs + (steps.length - 1) * STEP_DAYS * DAY),
+  });
+});
+
+const transports: TransportRecord[] = [];
+const pickupCities: Record<string, string[]> = {
+  "Njemačka": ["München", "Stuttgart", "Frankfurt", "Köln"],
+  "Austrija": ["Salzburg", "Beč", "Linz"],
+};
+const companies = ["Adria Auto Transport", "Balkan Car Logistics", "Trans Europa Vozila"];
+const firstTransportIndex = journeyPath.indexOf("awaiting_pickup");
+
+vehicles.forEach((v, i) => {
+  const pathIndex = journeyPath.indexOf(v.status);
+  if (pathIndex < firstTransportIndex) return;
+
+  let status: TransportRecord["status"] = "arrived";
+  let delayReason: string | undefined;
+  if (v.status === "awaiting_pickup") status = "awaiting_pickup";
+  else if (v.status === "in_transportation" || v.status === "customs_processing") status = "in_transit";
+  if (i === 13) {
+    status = "delayed";
+    delayReason = "Zastoj na graničnom prelazu";
+  }
+
+  const arrivedAt = statusHistory.find((h) => h.vehicleId === v.id && h.to === "arrived_in_bosnia")?.changedAt;
+  const cities = pickupCities[v.countryOfPurchase] ?? ["Evropa"];
+  transports.push({
+    id: `trn-${String(transports.length + 1).padStart(2, "0")}`,
+    vehicleId: v.id,
+    pickupLocation: `${cities[i % cities.length]}, ${v.countryOfPurchase}`,
+    destinationLocationId: locationIds[i % 3],
+    company: companies[i % companies.length],
+    assigneeId: opsIds[i % 2],
     status,
-    delayReason: status === "Delayed" ? "Border inspection delay" : undefined,
-    currentStage: index % 3 === 0 ? "Customs" : index % 3 === 1 ? "BiH Border" : "Sarajevo",
-    updatedAt: new Date(2026, 8, 14, 9 + index).toISOString(),
+    estimatedArrival: arrivedAt ?? at(Date.parse(v.updatedAt) + 6 * DAY),
+    actualArrival: status === "arrived" ? arrivedAt : undefined,
+    delayReason,
+    updatedAt: v.updatedAt,
+  });
+});
+
+const customers = ["Emir Hodžić", "Amela Begić", "Nermin Softić", "Jasmin Kovačević", "Sanela Mujić", "Davor Babić"];
+const sales: Sale[] = [];
+let customerIndex = 0;
+
+vehicles.forEach((v, i) => {
+  if (v.status !== "sold" && v.status !== "reserved") return;
+  const price = v.actualSalePrice ?? v.estimatedResalePrice;
+  const reservedAt = statusHistory.find((h) => h.vehicleId === v.id && h.to === "reserved")?.changedAt;
+  const stage: Sale["stage"] = v.status === "sold" ? "delivered" : i === 8 ? "contract" : "reserved";
+  sales.push({
+    id: `sal-${String(sales.length + 1).padStart(2, "0")}`,
+    vehicleId: v.id,
+    customerName: customers[customerIndex++ % customers.length],
+    salespersonId: v.salespersonId ?? "tm-3",
+    stage,
+    price,
+    deposit: Math.round((price * 0.1) / 100) * 100,
+    currency: v.resaleCurrency,
+    stageSince: stage === "delivered" ? (v.soldAt ?? v.updatedAt) : (reservedAt ?? v.updatedAt),
+  });
+});
+
+const taskSeeds: Array<{ v: number; title: string; assignee: string; priority: TaskPriority; status: TaskStatus; dueIn: number }> = [
+  { v: 15, title: "Dogovoriti termin preuzimanja kod prodavca", assignee: "tm-4", priority: "high", status: "in_progress", dueIn: 3 },
+  { v: 14, title: "Pratiti isporuku i javiti procijenjeni dolazak", assignee: "tm-5", priority: "medium", status: "todo", dueIn: 2 },
+  { v: 13, title: "Kontaktirati prevoznika zbog kašnjenja", assignee: "tm-4", priority: "critical", status: "todo", dueIn: 0 },
+  { v: 12, title: "Pripremiti dokumentaciju za carinjenje", assignee: "tm-5", priority: "high", status: "in_progress", dueIn: 1 },
+  { v: 11, title: "Naručiti dijelove za klima uređaj", assignee: "tm-4", priority: "medium", status: "in_progress", dueIn: 4 },
+  { v: 10, title: "Pregledati završene radove na kočnicama", assignee: "tm-5", priority: "high", status: "todo", dueIn: 2 },
+  { v: 7, title: "Fotografisati vozilo i objaviti oglas", assignee: "tm-6", priority: "medium", status: "todo", dueIn: 3 },
+  { v: 6, title: "Provjeriti servisnu historiju prije oglasa", assignee: "tm-3", priority: "low", status: "completed", dueIn: -4 },
+  { v: 9, title: "Pripremiti ugovor o prodaji", assignee: "tm-3", priority: "high", status: "in_progress", dueIn: 2 },
+  { v: 8, title: "Potvrditi uplatu druge rate", assignee: "tm-7", priority: "high", status: "todo", dueIn: 1 },
+  { v: 16, title: "Odobriti nabavku nakon provjere cijene", assignee: "tm-2", priority: "high", status: "todo", dueIn: 1 },
+  { v: 17, title: "Provjeriti historiju vozila prije odobrenja", assignee: "tm-2", priority: "medium", status: "todo", dueIn: 5 },
+];
+
+const tasks: TaskItem[] = taskSeeds.map((seed, index) => ({
+  id: `tsk-${String(index + 1).padStart(2, "0")}`,
+  title: seed.title,
+  vehicleId: vehicles[seed.v].id,
+  assigneeId: seed.assignee,
+  priority: seed.priority,
+  status: seed.status,
+  dueDate: at(DEMO_TODAY + seed.dueIn * DAY),
+  createdAt: at(DEMO_TODAY + (seed.dueIn - 5) * DAY),
+}));
+
+const repairSeeds: Array<{ v: number; description: string; vendor: string; status: Repair["status"] }> = [
+  { v: 1, description: "Servis, zamjena ulja i filtera", vendor: "Auto servis Hadžić", status: "completed" },
+  { v: 5, description: "Poliranje i sitne limarske popravke", vendor: "Limarija Begović", status: "completed" },
+  { v: 8, description: "Zamjena prednjih guma", vendor: "Vulkanizer Kovač", status: "completed" },
+  { v: 10, description: "Zamjena kočionih pločica i diskova", vendor: "Auto servis Hadžić", status: "in_progress" },
+  { v: 11, description: "Popravak klima uređaja", vendor: "Klima servis Delić", status: "in_progress" },
+];
+
+const repairs: Repair[] = repairSeeds.map((seed, index) => {
+  const vehicle = vehicles[seed.v];
+  const startedOn = statusHistory.find((h) => h.vehicleId === vehicle.id && h.to === "undergoing_repairs")?.changedAt;
+  return {
+    id: `rep-${String(index + 1).padStart(2, "0")}`,
+    vehicleId: vehicle.id,
+    description: seed.description,
+    vendor: seed.vendor,
+    status: seed.status,
+    startedOn,
+    completedOn: seed.status === "completed" && startedOn ? at(Date.parse(startedOn) + 3 * DAY) : undefined,
   };
 });
 
-const sales: Sale[] = Array.from({ length: 12 }, (_, index) => {
-  const vehicle = generatedVehicles[(index * 2) % generatedVehicles.length];
-  const customerIndex = index % 3;
-  const customerId = customerIndex === 0 ? "Customer #10482" : customerIndex === 1 ? "Customer #10517" : "Customer #10531";
-  const statusList = ["AVAILABLE", "RESERVED", "CONTRACT", "PAYMENT", "READY FOR DELIVERY", "DELIVERED"];
-  const status = statusList[index % statusList.length];
-  const value = vehicle.salePrice ?? 0;
-  return {
-    id: `sale-${String(index + 1).padStart(2, "0")}`,
-    vehicleId: vehicle.id,
-    customerId,
-    salespersonId: vehicle.salespersonId,
-    status,
-    value,
-    deposit: value * 0.2,
-    remaining: value * 0.8,
-    expectedDelivery: new Date(2026, 8, 22 + index).toISOString(),
-    daysInStage: 4 + index,
-    reservedAt: new Date(2026, 8, 12 + index).toISOString(),
-  };
+const documents: DocumentItem[] = [];
+vehicles.forEach((v) => {
+  const pathIndex = journeyPath.indexOf(v.status);
+  const push = (type: DocumentItem["type"], status: DocumentItem["status"]) =>
+    documents.push({ id: `doc-${v.id}-${type}`, vehicleId: v.id, type, title: documentTypeLabels[type], status });
+  if (pathIndex >= journeyPath.indexOf("purchased")) push("purchase_agreement", "ready");
+  if (transports.some((t) => t.vehicleId === v.id)) {
+    push("transport", v.status === "awaiting_pickup" || v.status === "in_transportation" ? "uploaded" : "ready");
+  }
+  if (pathIndex >= journeyPath.indexOf("customs_processing")) {
+    push("customs", pathIndex >= journeyPath.indexOf("arrived_in_bosnia") ? "ready" : "uploaded");
+  }
+  if (pathIndex >= journeyPath.indexOf("ready_for_sale")) {
+    push("registration", v.status === "ready_for_sale" ? "draft" : "ready");
+  }
 });
 
-const tasks: TaskItem[] = Array.from({ length: 15 }, (_, index) => {
-  const vehicle = generatedVehicles[(index * 2 + 1) % generatedVehicles.length];
-  const statuses: TaskItem["status"][] = ["To Do", "In Progress", "Completed"];
-  return {
-    id: `task-${String(index + 1).padStart(2, "0")}`,
-    title: [
-      "Prepare BMW X5 for delivery",
-      "Upload transport documentation",
-      "Schedule vehicle inspection",
-      "Move Audi Q5 to showroom",
-      "Confirm customer payment",
-      "Check vehicle service records",
-      "Book customs clearance",
-      "Arrange registration documents",
-      "Update sales reservation",
-      "Review delivery checklist",
-      "Prepare branded handover pack",
-      "Verify mileage records",
-      "Coordinate delivery appointment",
-      "Resolve inspection issue",
-      "Review pending documentation",
-    ][index % 15],
-    vehicleId: vehicle.id,
-    assignee: teamMembers[index % teamMembers.length].name,
-    priority: ["Low", "Medium", "High", "Critical"][index % 4] as TaskItem["priority"],
-    dueDate: new Date(2026, 8, 17 + index).toISOString(),
-    status: statuses[index % statuses.length],
-    createdAt: new Date(2026, 8, 10 + index).toISOString(),
-  };
-});
+const vehicleName = (id: string) => {
+  const v = vehicles.find((item) => item.id === id);
+  return v ? `${v.brand} ${v.model}` : "Vozilo";
+};
 
-const activities: ActivityRecord[] = Array.from({ length: 15 }, (_, index) => {
-  const vehicle = generatedVehicles[index % generatedVehicles.length];
-  const detailChoices = [
-    `Status changed: In Transit → Arrived`,
-    "Reserved",
-    "Inspection completed",
-    "Added to inventory",
-    "Transport delay detected",
-    "Customer payment confirmed",
-    "Documentation uploaded",
-    "Delivery preparation started",
-    "Blocked during inspection",
-    "Vehicle transferred to Sarajevo",
-  ];
-  return {
-    id: `activity-${String(index + 1).padStart(2, "0")}`,
-    vehicleId: vehicle.id,
-    title: `${vehicle.brand} ${vehicle.model}`,
-    detail: detailChoices[index % detailChoices.length],
-    timestamp: new Date(2026, 8, 10 + index, 9 + (index % 8), 15 + index).toISOString(),
-    type: index % 5 === 0 ? "transport" : index % 4 === 0 ? "inspection" : index % 3 === 0 ? "sale" : "status",
-  };
-});
-
-const inspections: InspectionRecord[] = Array.from({ length: 10 }, (_, index) => {
-  const vehicle = generatedVehicles[index % generatedVehicles.length];
-  const issueCount = index % 3 === 0 ? 1 : 0;
-  const result: InspectionRecord["result"] = issueCount ? "ISSUE FOUND" : "PASSED";
-  return {
-    id: `insp-${String(index + 1).padStart(2, "0")}`,
-    vehicleId: vehicle.id,
-    exterior: issueCount && index % 2 === 0 ? "Issue" : "Passed",
-    interior: "Passed",
-    engine: issueCount && index % 2 === 1 ? "Issue" : "Passed",
-    electronics: "Passed",
-    tyres: "Passed",
-    documentation: issueCount ? "Issue" : "Passed",
-    mileage: vehicle.mileage,
-    result,
-    issue: issueCount ? "Brake inspection required" : undefined,
-    completedAt: new Date(2026, 8, 12 + index).toISOString(),
-  };
-});
+const activities: ActivityRecord[] = [...statusHistory]
+  .sort((a, b) => (a.changedAt < b.changedAt ? 1 : -1))
+  .slice(0, 24)
+  .map((entry) => ({
+    id: `act-${entry.id}`,
+    vehicleId: entry.vehicleId,
+    type: "status" as const,
+    detail: `${vehicleName(entry.vehicleId)}: ${entry.from ? vehicleStatusLabels[entry.from] : "Dodato"} → ${vehicleStatusLabels[entry.to]}`,
+    timestamp: entry.changedAt,
+  }));
 
 export const mockData: AppData = {
-  vehicles: generatedVehicles,
-  transports: transportRecords,
+  vehicles,
+  statusHistory,
+  transports,
+  repairs,
   sales,
   tasks,
   activities,
-  inspections,
   locations,
   teamMembers,
-  documents: [
-    { id: "doc-1", vehicleId: generatedVehicles[0].id, title: "Purchase Agreement", type: "agreement", status: "Ready" },
-    { id: "doc-2", vehicleId: generatedVehicles[1].id, title: "Transport Document", type: "transport", status: "Uploaded" },
-    { id: "doc-3", vehicleId: generatedVehicles[2].id, title: "Inspection Report", type: "inspection", status: "Ready" },
-    { id: "doc-4", vehicleId: generatedVehicles[3].id, title: "Registration Document", type: "registration", status: "Draft" },
-  ],
+  documents,
 };
-
-export const dashboardFlowData = [
-  { name: "1 Sep", value: 8 },
-  { name: "5 Sep", value: 10 },
-  { name: "9 Sep", value: 12 },
-  { name: "12 Sep", value: 14 },
-  { name: "15 Sep", value: 16 },
-  { name: "18 Sep", value: 19 },
-  { name: "21 Sep", value: 18 },
-  { name: "24 Sep", value: 22 },
-  { name: "28 Sep", value: 25 },
-  { name: "30 Sep", value: 27 },
-];
-
-export const salesOverview = {
-  "7 days": [12, 16, 15, 18, 21, 20, 26],
-  "30 days": [18, 24, 21, 34, 31, 28, 40],
-  "90 days": [42, 48, 55, 51, 64, 62, 70],
-  "This year": [120, 132, 150, 165, 182, 190, 210],
-};
-
-export const statuses = [
-  "Available",
-  "Reserved",
-  "In Transit",
-  "Customs",
-  "Inspection",
-  "Preparation",
-  "Ready for Delivery",
-  "Delivered",
-];
-
-export const validStatusOptions = {
-  "IN TRANSIT": ["CUSTOMS", "ARRIVED"],
-  ARRIVED: ["INSPECTION"],
-  INSPECTION: ["PREPARATION", "BLOCKED"],
-  BLOCKED: ["REPAIR"],
-  REPAIR: ["INSPECTION"],
-  PREPARATION: ["AVAILABLE"],
-  AVAILABLE: ["RESERVED"],
-  RESERVED: ["CONTRACT", "AVAILABLE"],
-  CONTRACT: ["PAYMENT"],
-  PAYMENT: ["READY FOR DELIVERY"],
-  "READY FOR DELIVERY": ["DELIVERED"],
-};
-
-export { generatedVehicles, locations, teamMembers, transportRecords, sales, tasks, activities, inspections };

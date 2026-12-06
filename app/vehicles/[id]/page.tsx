@@ -1,214 +1,435 @@
 "use client";
 
-import { notFound, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Download, Edit, FileText, PencilLine, ShieldCheck, Truck, Wallet } from "lucide-react";
-import { useAppStore } from "@/components/app-state-provider";
-import { formatCurrency, formatDate, statusTone } from "@/lib/utils";
-import { validNextStatuses } from "@/data/types";
+import {
+  Badge,
+  Button,
+  DetailList,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Panel,
+  PanelBody,
+  Select,
+  Table,
+  Tabs,
+  Td,
+  Th,
+} from "@/components/ui";
+import { journeyPath, validNextStatuses, type VehicleStatus } from "@/data/types";
+import {
+  actualProfitBam,
+  costLines,
+  costsAreEstimates,
+  expectedProfitBam,
+  roiPercent,
+  totalInvestment,
+  totalInvestmentBam,
+} from "@/lib/finance";
+import {
+  documentStatusLabels,
+  documentStatusTone,
+  documentTypeLabels,
+  expenseCategoryLabels,
+  fuelLabels,
+  repairStatusLabels,
+  transmissionLabels,
+  transportStatusLabels,
+  transportStatusTone,
+  vehicleStatusLabels,
+  vehicleStatusTone,
+} from "@/lib/labels";
+import { useAppStore } from "@/lib/store";
+import { cn, formatDate, formatDateTime, formatKm, formatMoney, formatPercent } from "@/lib/utils";
 
-export default function VehicleDetailPage({ params }: { params: { id: string } }) {
-  const router = useRouter();
-  const { vehicles, locations, teamMembers, documents, updateVehicleStatus, reserveVehicle } = useAppStore();
-  const [showStatusModal, setShowStatusModal] = useState(false);
-  const [showReserveModal, setShowReserveModal] = useState(false);
+type TabId = "overview" | "financials" | "images" | "documents" | "repairs" | "transport" | "history";
 
-  const vehicle = vehicles.find((item) => item.id === params.id);
-  if (!vehicle) return notFound();
+const tabs: Array<{ id: TabId; label: string }> = [
+  { id: "overview", label: "Pregled" },
+  { id: "financials", label: "Finansije" },
+  { id: "images", label: "Slike" },
+  { id: "documents", label: "Dokumenti" },
+  { id: "repairs", label: "Popravke" },
+  { id: "transport", label: "Transport" },
+  { id: "history", label: "Historija" },
+];
 
-  const location = locations.find((item) => item.id === vehicle.locationId);
-  const salesperson = teamMembers.find((member) => member.id === vehicle.salespersonId);
-  const maxStatusReach = [
-    "SOURCING",
-    "PURCHASED",
-    "READY FOR TRANSPORT",
-    "IN TRANSIT",
-    "CUSTOMS",
-    "ARRIVED",
-    "INSPECTION",
-    "PREPARATION",
-    "AVAILABLE",
-    "RESERVED",
-    "CONTRACT",
-    "PAYMENT",
-    "READY FOR DELIVERY",
-    "DELIVERED",
-  ];
+export default function VehicleDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const store = useAppStore();
+  const { vehicles, locations, teamMembers, statusHistory, transports, repairs, documents, changeVehicleStatus, reserveVehicle } = store;
+  const vehicle = vehicles.find((v) => v.id === id);
 
-  const currentIndex = maxStatusReach.indexOf(vehicle.status as (typeof maxStatusReach)[number]);
-  const journey = maxStatusReach.map((step, index) => ({
-    step,
-    done: index <= currentIndex,
-    active: step === vehicle.status,
-    date: index === 0 ? "12.08.2026" : index === 1 ? "14.08.2026" : index === 2 ? "15.08.2026" : index === 3 ? "16.08.2026" : index === 4 ? "17.09.2026" : index === 5 ? "19.09.2026" : index === 6 ? "21.09.2026" : index === 7 ? "22.09.2026" : index === 8 ? "23.09.2026" : index === 9 ? "25.09.2026" : index === 10 ? "27.09.2026" : index === 11 ? "28.09.2026" : index === 12 ? "29.09.2026" : "Pending",
-  }));
+  const [tab, setTab] = useState<TabId>("overview");
+  const [statusModal, setStatusModal] = useState<VehicleStatus | null>(null);
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [salePrice, setSalePrice] = useState("");
+  const [note, setNote] = useState("");
+  const [customer, setCustomer] = useState("");
+  const [deposit, setDeposit] = useState("");
+  const [salesperson, setSalesperson] = useState("");
+  const [error, setError] = useState("");
 
-  const totalCost = vehicle.purchasePrice + vehicle.transportCost + vehicle.preparationCost + vehicle.otherCosts;
-  const margin = (vehicle.salePrice ?? 0) - totalCost;
+  if (!vehicle) {
+    return (
+      <Panel>
+        <EmptyState
+          title="Vozilo nije pronađeno"
+          text="Moguće je da je uklonjeno ili da adresa nije ispravna."
+          action={
+            <Link href="/vehicles">
+              <Button>Nazad na vozila</Button>
+            </Link>
+          }
+        />
+      </Panel>
+    );
+  }
+
+  const history = statusHistory.filter((h) => h.vehicleId === vehicle.id).sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+  const transport = transports.find((t) => t.vehicleId === vehicle.id);
+  const vehicleRepairs = repairs.filter((r) => r.vehicleId === vehicle.id);
+  const docs = documents.filter((d) => d.vehicleId === vehicle.id);
+  const location = locations.find((l) => l.id === vehicle.locationId);
+  const salespeople = teamMembers.filter((m) => m.role === "sales" || m.role === "manager" || m.role === "owner");
+  const visited = new Set(history.map((h) => h.to));
+  const path = journeyPath.filter((s) => s !== "undergoing_repairs" || visited.has(s) || vehicle.status === s);
+  const currentIndex = path.indexOf(vehicle.status);
+  const nextOptions = validNextStatuses[vehicle.status];
+
+  const invested = totalInvestment(vehicle);
+  const investedBam = totalInvestmentBam(vehicle);
+  const expected = expectedProfitBam(vehicle);
+  const actual = actualProfitBam(vehicle);
+  const estimate = costsAreEstimates(vehicle);
+  const nameOf = (mid?: string) => teamMembers.find((m) => m.id === mid)?.name ?? "–";
+
+  const closeModals = () => {
+    setStatusModal(null);
+    setReserveOpen(false);
+    setError("");
+    setNote("");
+  };
+
+  const startStatusChange = (next: VehicleStatus) => {
+    if (next === "reserved") {
+      setSalesperson(salespeople[0]?.id ?? "");
+      setReserveOpen(true);
+    } else {
+      setSalePrice(next === "sold" ? String(vehicle.estimatedResalePrice) : "");
+      setStatusModal(next);
+    }
+  };
+
+  const confirmStatus = () => {
+    if (!statusModal) return;
+    let price: number | undefined;
+    if (statusModal === "sold") {
+      price = Number(salePrice);
+      if (!(price > 0)) return setError("Unesite stvarnu prodajnu cijenu.");
+    }
+    if (changeVehicleStatus(vehicle.id, statusModal, { salePrice: price, note: note.trim() || undefined })) closeModals();
+  };
+
+  const confirmReserve = () => {
+    const dep = Number(deposit || 0);
+    if (!customer.trim()) return setError("Unesite ime kupca.");
+    if (!(dep >= 0) || dep > vehicle.estimatedResalePrice) return setError("Depozit nije ispravan.");
+    if (!salesperson) return setError("Odaberite prodavača.");
+    reserveVehicle(vehicle.id, { customerName: customer.trim(), deposit: dep, salespersonId: salesperson });
+    setCustomer("");
+    setDeposit("");
+    closeModals();
+  };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">Vehicle detail</div>
-          <h1 className="mt-2 text-2xl font-semibold text-zinc-900">{vehicle.brand} {vehicle.model}</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm">Edit Vehicle</button>
-          <button onClick={() => setShowStatusModal(true)} className="rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white">Change Status</button>
-          <button onClick={() => setShowReserveModal(true)} className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm">Reserve</button>
-          <button className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm">Mark as Sold</button>
-        </div>
+    <>
+      <div className="mb-3 text-[13px] text-muted">
+        <Link href="/vehicles" className="hover:text-fg">
+          Vozila
+        </Link>{" "}
+        / {vehicle.brand} {vehicle.model}
       </div>
+      <PageHeader
+        title={`${vehicle.brand} ${vehicle.model} ${vehicle.year}`}
+        description={`${formatKm(vehicle.mileageKm)}, ${fuelLabels[vehicle.fuel]}, ${transmissionLabels[vehicle.transmission]}`}
+        actions={
+          <>
+            <Badge tone={vehicleStatusTone[vehicle.status]} className="self-center">
+              {vehicleStatusLabels[vehicle.status]}
+            </Badge>
+            {nextOptions.map((next) => (
+              <Button key={next} variant={next === "archived" ? "ghost" : "primary"} onClick={() => startStatusChange(next)}>
+                {next === "reserved" ? "Rezerviši" : `Označi: ${vehicleStatusLabels[next]}`}
+              </Button>
+            ))}
+          </>
+        }
+      />
 
-      <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <div className="space-y-6">
-          <div className="card-surface p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-zinc-900 text-lg font-semibold text-white">{vehicle.brand.slice(0, 2).toUpperCase()}</div>
-                <div>
-                  <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">Status</div>
-                  <div className={`mt-2 badge ${statusTone(vehicle.status)}`}>{vehicle.status}</div>
+      <Panel className="mb-4">
+        <ol className="flex overflow-x-auto">
+          {path.map((s, i) => {
+            const done = i < currentIndex;
+            const current = i === currentIndex;
+            return (
+              <li
+                key={s}
+                className={cn(
+                  "min-w-28 flex-1 border-r border-line px-3 py-2.5 last:border-r-0",
+                  current && "bg-raised",
+                )}
+                aria-current={current ? "step" : undefined}
+              >
+                <div className={cn("mb-2 h-1 rounded-chip", done || current ? "bg-accent" : "bg-line")} />
+                <div className={cn("text-xs", current ? "font-medium text-fg" : done ? "text-muted" : "text-subtle")}>
+                  {vehicleStatusLabels[s]}
                 </div>
-              </div>
-            </div>
+              </li>
+            );
+          })}
+        </ol>
+      </Panel>
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Price</div><div className="mt-2 text-lg font-semibold">{formatCurrency(vehicle.salePrice ?? vehicle.purchasePrice)}</div></div>
-              <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Year</div><div className="mt-2 text-lg font-semibold">{vehicle.year}</div></div>
-              <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Mileage</div><div className="mt-2 text-lg font-semibold">{vehicle.mileage.toLocaleString()} km</div></div>
-              <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Fuel</div><div className="mt-2 text-lg font-semibold">{vehicle.fuel}</div></div>
+      <Panel>
+        <Tabs tabs={tabs} value={tab} onChange={setTab} />
+        <PanelBody>
+          {tab === "overview" && (
+            <div className="grid gap-6 md:grid-cols-2">
+              <DetailList
+                items={[
+                  { label: "Marka i model", value: `${vehicle.brand} ${vehicle.model}` },
+                  { label: "Godište", value: vehicle.year },
+                  { label: "Kilometraža", value: formatKm(vehicle.mileageKm) },
+                  { label: "Gorivo", value: fuelLabels[vehicle.fuel] },
+                  { label: "Mjenjač", value: transmissionLabels[vehicle.transmission] },
+                  { label: "VIN", value: <span className="font-mono text-[13px]">{vehicle.vin || "–"}</span> },
+                ]}
+              />
+              <DetailList
+                items={[
+                  { label: "Zemlja kupovine", value: vehicle.countryOfPurchase },
+                  { label: "Datum kupovine", value: vehicle.purchaseDate ? formatDate(vehicle.purchaseDate) : "–" },
+                  {
+                    label: "Lokacija",
+                    value: location ? (
+                      <Link href={`/locations/${location.id}`} className="text-accent-strong hover:underline">
+                        {location.name}
+                      </Link>
+                    ) : (
+                      "Još nije u BiH"
+                    ),
+                  },
+                  { label: "Prodavač", value: nameOf(vehicle.salespersonId) },
+                  { label: "Prodato", value: vehicle.soldAt ? formatDate(vehicle.soldAt) : "–" },
+                ]}
+              />
             </div>
-          </div>
+          )}
 
-          <div className="card-surface p-5">
-            <div className="mb-5 flex items-center justify-between">
+          {tab === "financials" && (
+            <div className="grid gap-6 md:grid-cols-2">
               <div>
-                <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">Vehicle Journey</div>
-                <h2 className="mt-1 text-lg font-semibold text-zinc-900">Lifecycle timeline</h2>
+                <div className="mb-3 flex items-center gap-2">
+                  <h3 className="text-sm font-semibold">Troškovi nabave</h3>
+                  <Badge tone={estimate ? "warn" : "ok"}>{estimate ? "Procjena" : "Potvrđeno"}</Badge>
+                </div>
+                <DetailList
+                  items={[
+                    ...costLines(vehicle).map((line) => ({
+                      label: expenseCategoryLabels[line.key],
+                      value: formatMoney(line.amount, vehicle.currency),
+                    })),
+                    { label: "Ukupno uloženo", value: <strong>{formatMoney(invested, vehicle.currency)}</strong> },
+                  ]}
+                />
+                {estimate && (
+                  <p className="mt-3 text-xs text-muted">
+                    Troškovi se smatraju procjenom dok vozilo ne stigne u BiH. Ovo nije zvaničan obračun carine.
+                  </p>
+                )}
+              </div>
+              <div>
+                <h3 className="mb-3 text-sm font-semibold">Zarada</h3>
+                <DetailList
+                  items={[
+                    { label: "Ukupno uloženo u KM", value: formatMoney(investedBam, "BAM") },
+                    { label: "Procjena prodaje", value: formatMoney(vehicle.estimatedResalePrice, vehicle.resaleCurrency) },
+                    { label: "Očekivana zarada", value: formatMoney(expected, "BAM") },
+                    { label: "Očekivani ROI", value: formatPercent(roiPercent(expected, investedBam)) },
+                    ...(actual !== undefined
+                      ? [
+                          { label: "Stvarna prodajna cijena", value: formatMoney(vehicle.actualSalePrice ?? 0, vehicle.resaleCurrency) },
+                          { label: "Ostvarena zarada", value: formatMoney(actual, "BAM") },
+                          { label: "Ostvareni ROI", value: formatPercent(roiPercent(actual, investedBam)) },
+                        ]
+                      : []),
+                  ]}
+                />
               </div>
             </div>
+          )}
 
-            <div className="space-y-3">
-              {journey.map((item) => (
-                <div key={item.step} className="flex items-center gap-4">
-                  <div className={`relative flex h-6 w-6 items-center justify-center rounded-full border ${item.done ? "border-zinc-900 bg-zinc-900 text-white" : item.active ? "border-zinc-400 bg-zinc-100 text-zinc-700" : "border-zinc-300 bg-white text-zinc-400"}`}>
-                    {item.done ? <CheckCircle2 className="h-3.5 w-3.5" /> : item.active ? <span className="h-2.5 w-2.5 rounded-full bg-zinc-900" /> : <span className="h-2.5 w-2.5 rounded-full bg-zinc-300" />}
-                  </div>
-                  <div className="flex-1 border-b border-zinc-200 pb-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="font-medium text-zinc-800">{item.step}</div>
-                      <div className="text-xs text-zinc-500">{item.date}</div>
+          {tab === "images" && (
+            <EmptyState
+              title="Nema slika"
+              text="Učitavanje slika postaje dostupno kad se aplikacija poveže s bazom i prostorom za datoteke."
+            />
+          )}
+
+          {tab === "documents" &&
+            (docs.length === 0 ? (
+              <EmptyState title="Nema dokumenata za ovo vozilo" />
+            ) : (
+              <ul className="divide-y divide-line">
+                {docs.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div>
+                      <div className="text-sm">{d.title}</div>
+                      <div className="text-xs text-muted">{documentTypeLabels[d.type]}</div>
                     </div>
+                    <Badge tone={documentStatusTone[d.status]}>{documentStatusLabels[d.status]}</Badge>
+                  </li>
+                ))}
+              </ul>
+            ))}
+
+          {tab === "repairs" &&
+            (vehicleRepairs.length === 0 ? (
+              <EmptyState title="Nema evidentiranih popravki" />
+            ) : (
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Opis</Th>
+                    <Th>Servis</Th>
+                    <Th>Status</Th>
+                    <Th>Početak</Th>
+                    <Th>Završetak</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vehicleRepairs.map((r) => (
+                    <tr key={r.id}>
+                      <Td>{r.description}</Td>
+                      <Td className="text-muted">{r.vendor}</Td>
+                      <Td>{repairStatusLabels[r.status]}</Td>
+                      <Td>{r.startedOn ? formatDate(r.startedOn) : "–"}</Td>
+                      <Td>{r.completedOn ? formatDate(r.completedOn) : "–"}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            ))}
+
+          {tab === "transport" &&
+            (!transport ? (
+              <EmptyState title="Transport još nije planiran" />
+            ) : (
+              <DetailList
+                items={[
+                  { label: "Status", value: <Badge tone={transportStatusTone[transport.status]}>{transportStatusLabels[transport.status]}</Badge> },
+                  { label: "Preuzimanje", value: transport.pickupLocation },
+                  { label: "Odredište", value: locations.find((l) => l.id === transport.destinationLocationId)?.name ?? "–" },
+                  { label: "Prevoznik", value: transport.company },
+                  { label: "Zadužena osoba", value: nameOf(transport.assigneeId) },
+                  { label: "Očekivani dolazak", value: formatDate(transport.estimatedArrival) },
+                  ...(transport.actualArrival ? [{ label: "Stvarni dolazak", value: formatDate(transport.actualArrival) }] : []),
+                  ...(transport.delayReason ? [{ label: "Razlog kašnjenja", value: transport.delayReason }] : []),
+                ]}
+              />
+            ))}
+
+          {tab === "history" && (
+            <ol className="divide-y divide-line">
+              {history.map((h) => (
+                <li key={h.id} className="py-2.5 first:pt-0 last:pb-0">
+                  <div className="text-sm">
+                    {h.from ? `${vehicleStatusLabels[h.from]} → ${vehicleStatusLabels[h.to]}` : `Dodato kao: ${vehicleStatusLabels[h.to]}`}
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="card-surface p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">Documents</div>
-                <h2 className="mt-1 text-lg font-semibold text-zinc-900">Vehicle documents</h2>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {documents.filter((doc) => doc.vehicleId === vehicle.id).map((doc) => (
-                <div key={doc.id} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="font-medium text-zinc-900">{doc.title}</div>
-                    <FileText className="h-4 w-4 text-zinc-400" />
+                  <div className="text-xs text-muted">
+                    {formatDateTime(h.changedAt)}
+                    {h.note ? `, ${h.note}` : ""}
                   </div>
-                  <div className="mt-3 flex gap-2">
-                    <button className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs">View</button>
-                    <button className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs">Upload</button>
-                    <button className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs">Download</button>
-                  </div>
-                </div>
+                </li>
               ))}
-            </div>
-          </div>
-        </div>
+            </ol>
+          )}
+        </PanelBody>
+      </Panel>
 
-        <div className="space-y-6">
-          <div className="card-surface p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.22em] text-zinc-500">Main information</div>
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2"><span className="text-zinc-500">Price</span><span className="font-semibold text-zinc-900">{formatCurrency(vehicle.salePrice ?? vehicle.purchasePrice)}</span></div>
-              <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2"><span className="text-zinc-500">Transmission</span><span className="font-semibold text-zinc-900">{vehicle.transmission}</span></div>
-              <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2"><span className="text-zinc-500">Power</span><span className="font-semibold text-zinc-900">{vehicle.power}</span></div>
-              <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2"><span className="text-zinc-500">Demo VIN</span><span className="font-semibold text-zinc-900">{vehicle.vin}</span></div>
-              <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2"><span className="text-zinc-500">Location</span><span className="font-semibold text-zinc-900">{location?.name ?? "Unknown"}</span></div>
-              <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2"><span className="text-zinc-500">Assigned sales</span><span className="font-semibold text-zinc-900">{salesperson?.name ?? "Unassigned"}</span></div>
-            </div>
-          </div>
-
-          <div className="card-surface p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">Financial overview</div>
-                <h2 className="mt-1 text-lg font-semibold text-zinc-900">DEMO FINANCIAL DATA</h2>
-              </div>
-              <Wallet className="h-5 w-5 text-zinc-500" />
-            </div>
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between"><span>Purchase Price</span><span>{formatCurrency(vehicle.purchasePrice)}</span></div>
-              <div className="flex justify-between"><span>Transport</span><span>{formatCurrency(vehicle.transportCost)}</span></div>
-              <div className="flex justify-between"><span>Preparation</span><span>{formatCurrency(vehicle.preparationCost)}</span></div>
-              <div className="flex justify-between"><span>Other Costs</span><span>{formatCurrency(vehicle.otherCosts)}</span></div>
-              <div className="border-t border-zinc-200 pt-3 flex justify-between font-semibold"><span>Total Cost</span><span>{formatCurrency(totalCost)}</span></div>
-              <div className="flex justify-between text-emerald-700"><span>Sale Price</span><span>{formatCurrency(vehicle.salePrice ?? vehicle.purchasePrice)}</span></div>
-              <div className="flex justify-between text-emerald-700"><span>Estimated Margin</span><span>{formatCurrency(margin)}</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {showStatusModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Status change</div>
-                <h2 className="mt-1 text-xl font-semibold">{vehicle.brand} {vehicle.model}</h2>
-              </div>
-              <button onClick={() => setShowStatusModal(false)} className="text-zinc-500">×</button>
-            </div>
-            <div className="mb-4 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700">Current status: <span className={`badge ${statusTone(vehicle.status)}`}>{vehicle.status}</span></div>
-            <div className="space-y-2">
-              {validNextStatuses[vehicle.status as keyof typeof validNextStatuses]?.map((nextStatus) => (
-                <button key={nextStatus} onClick={() => { updateVehicleStatus(vehicle.id, nextStatus); setShowStatusModal(false); router.push("/dashboard"); }} className="flex w-full items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-left text-sm hover:bg-white">
-                  <span>{nextStatus}</span>
-                  <span className="text-zinc-500">Select</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+      {statusModal && (
+        <Modal
+          title={`Promjena statusa: ${vehicleStatusLabels[statusModal]}`}
+          onClose={closeModals}
+          footer={
+            <>
+              <Button variant="ghost" onClick={closeModals}>
+                Odustani
+              </Button>
+              <Button variant="primary" onClick={confirmStatus}>
+                Potvrdi
+              </Button>
+            </>
+          }
+        >
+          {statusModal === "sold" && (
+            <Field label={`Stvarna prodajna cijena (${vehicle.resaleCurrency === "BAM" ? "KM" : vehicle.resaleCurrency})`}>
+              <Input inputMode="decimal" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} />
+            </Field>
+          )}
+          <Field label="Napomena (nije obavezno)">
+            <Input value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          {error && (
+            <p role="alert" className="text-[13px] text-danger">
+              {error}
+            </p>
+          )}
+        </Modal>
       )}
 
-      {showReserveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="mb-4">
-              <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Reservation</div>
-              <h2 className="mt-1 text-xl font-semibold">Reserve {vehicle.brand} {vehicle.model}</h2>
-            </div>
-            <div className="space-y-3">
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" defaultValue="Customer #10482" />
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" defaultValue="€11,780" />
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" defaultValue="Reservation expiry: 08.10.2026" />
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" defaultValue="Salesperson: Lejla H." />
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button onClick={() => setShowReserveModal(false)} className="rounded-lg border border-zinc-200 px-3 py-2 text-sm">Cancel</button>
-              <button onClick={() => { reserveVehicle(vehicle.id, "Customer #10482", 11780, "sp-1"); setShowReserveModal(false); router.push("/dashboard"); }} className="rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white">Confirm reservation</button>
-            </div>
-          </div>
-        </div>
+      {reserveOpen && (
+        <Modal
+          title="Rezervacija vozila"
+          onClose={closeModals}
+          footer={
+            <>
+              <Button variant="ghost" onClick={closeModals}>
+                Odustani
+              </Button>
+              <Button variant="primary" onClick={confirmReserve}>
+                Rezerviši
+              </Button>
+            </>
+          }
+        >
+          <Field label="Ime kupca">
+            <Input value={customer} onChange={(e) => setCustomer(e.target.value)} />
+          </Field>
+          <Field label="Depozit (KM)" hint={`Cijena vozila: ${formatMoney(vehicle.estimatedResalePrice, vehicle.resaleCurrency)}`}>
+            <Input inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+          </Field>
+          <Field label="Prodavač">
+            <Select value={salesperson} onChange={(e) => setSalesperson(e.target.value)}>
+              {salespeople.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {error && (
+            <p role="alert" className="text-[13px] text-danger">
+              {error}
+            </p>
+          )}
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

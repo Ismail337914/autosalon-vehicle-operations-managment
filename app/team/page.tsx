@@ -1,35 +1,46 @@
 "use client";
 
-import { useAppStore } from "@/components/app-state-provider";
+import { EmptyState, PageHeader, Panel, Table, Td, Th } from "@/components/ui";
+import { roleLabels } from "@/lib/labels";
+import { useAppStore } from "@/lib/store";
 
 export default function TeamPage() {
-  const { teamMembers } = useAppStore();
+  const teamMembers = useAppStore((s) => s.teamMembers);
+  const locations = useAppStore((s) => s.locations);
+  const tasks = useAppStore((s) => s.tasks);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6">
-        <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Operations team</div>
-        <h1 className="mt-2 text-2xl font-semibold text-zinc-900">Team</h1>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {teamMembers.map((member) => (
-          <div key={member.id} className="card-surface p-5">
-            <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white">{member.name.split(" ").map((part) => part[0]).join("").slice(0, 2)}</div>
-              <div>
-                <div className="text-lg font-semibold text-zinc-900">{member.name}</div>
-                <div className="text-sm text-zinc-500">{member.role}</div>
-              </div>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-3 text-sm text-zinc-700">
-              <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Location</div><div className="mt-2 font-semibold text-zinc-900">{member.location}</div></div>
-              <div className="rounded-xl bg-zinc-50 p-3"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Active Tasks</div><div className="mt-2 font-semibold text-zinc-900">{member.activeTasks}</div></div>
-              <div className="rounded-xl bg-zinc-50 p-3 col-span-2"><div className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Vehicles Assigned</div><div className="mt-2 font-semibold text-zinc-900">{member.vehiclesAssigned}</div></div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+    <>
+      <PageHeader
+        title="Tim"
+        description="Zaposleni i njihove uloge. Upravljanje pristupom po ulogama dolazi s prijavom korisnika u sljedećoj fazi."
+      />
+      <Panel>
+        {teamMembers.length === 0 ? (
+          <EmptyState title="Nema članova tima" />
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Ime</Th>
+                <Th>Uloga</Th>
+                <Th>Lokacija</Th>
+                <Th align="right">Otvoreni zadaci</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {teamMembers.map((m) => (
+                <tr key={m.id}>
+                  <Td className="font-medium">{m.name}</Td>
+                  <Td className="text-muted">{roleLabels[m.role]}</Td>
+                  <Td className="text-muted">{locations.find((l) => l.id === m.locationId)?.name}</Td>
+                  <Td align="right">{tasks.filter((t) => t.assigneeId === m.id && t.status !== "completed").length}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Panel>
+    </>
   );
 }

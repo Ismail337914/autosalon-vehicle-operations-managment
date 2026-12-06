@@ -1,263 +1,270 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, ArrowRight, BellRing, CarFront, CircleDashed, DollarSign, MapPinned, PackageCheck, Truck, Users } from "lucide-react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, AreaChart, Area, BarChart, Bar } from "recharts";
-import { useAppStore } from "@/components/app-state-provider";
-import { dashboardFlowData, salesOverview, statuses } from "@/data/mockData";
-import { formatCurrency, statusTone } from "@/lib/utils";
+import { useMemo } from "react";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Badge, EmptyState, MetricStrip, PageHeader, Panel, PanelBody, PanelHeader } from "@/components/ui";
+import { journeyPath } from "@/data/types";
+import { chart, tooltipStyle } from "@/lib/chart-theme";
+import {
+  actualProfitBam,
+  costLines,
+  expectedProfitBam,
+  INVENTORY_STATUSES,
+  toBam,
+  totalInvestmentBam,
+} from "@/lib/finance";
+import {
+  expenseCategoryLabels,
+  taskPriorityLabels,
+  taskPriorityTone,
+  vehicleStatusLabels,
+} from "@/lib/labels";
+import { useAppStore } from "@/lib/store";
+import { formatDateTime, formatDate, formatMoney, formatNumber, monthLabel } from "@/lib/utils";
 
-const ns = ["7 days", "30 days", "90 days", "This year"] as const;
+const monthKey = (iso?: string) => (iso ? iso.slice(0, 7) : undefined);
 
 export default function DashboardPage() {
-  const { vehicles, activities, sales, transports, locations, tasks } = useAppStore();
+  const vehicles = useAppStore((s) => s.vehicles);
+  const tasks = useAppStore((s) => s.tasks);
+  const transports = useAppStore((s) => s.transports);
+  const activities = useAppStore((s) => s.activities);
+  const teamMembers = useAppStore((s) => s.teamMembers);
 
-  const kpis = [
-    { label: "Total Vehicles", value: vehicles.length, icon: CarFront },
-    { label: "Available", value: vehicles.filter((v) => v.status === "AVAILABLE").length, icon: PackageCheck },
-    { label: "In Transport", value: vehicles.filter((v) => v.status === "IN TRANSIT").length, icon: Truck },
-    { label: "Reserved", value: vehicles.filter((v) => v.status === "RESERVED").length, icon: Users },
-    { label: "Sold This Month", value: sales.filter((s) => s.status === "DELIVERED").length, icon: DollarSign },
-    { label: "Ready for Delivery", value: vehicles.filter((v) => v.status === "READY FOR DELIVERY").length, icon: ArrowRight },
-  ];
+  const data = useMemo(() => {
+    const inventory = vehicles.filter((v) => INVENTORY_STATUSES.includes(v.status));
+    const sold = vehicles.filter((v) => v.status === "sold");
+    const investedInStock = inventory.reduce((sum, v) => sum + totalInvestmentBam(v), 0);
+    const expectedProfit = inventory.reduce((sum, v) => sum + expectedProfitBam(v), 0);
+    const realisedProfit = sold.reduce((sum, v) => sum + (actualProfitBam(v) ?? 0), 0);
+    const revenue = sold.reduce((sum, v) => sum + toBam(v.actualSalePrice ?? 0, v.resaleCurrency), 0);
 
-  const pieData = [
-    { name: "Available", value: vehicles.filter((v) => v.status === "AVAILABLE").length },
-    { name: "Reserved", value: vehicles.filter((v) => v.status === "RESERVED").length },
-    { name: "In Transit", value: vehicles.filter((v) => v.status === "IN TRANSIT").length },
-    { name: "Customs", value: vehicles.filter((v) => v.status === "CUSTOMS").length },
-    { name: "Inspection", value: vehicles.filter((v) => v.status === "INSPECTION").length },
-    { name: "Preparation", value: vehicles.filter((v) => v.status === "PREPARATION").length },
-    { name: "Ready for Delivery", value: vehicles.filter((v) => v.status === "READY FOR DELIVERY").length },
-    { name: "Delivered", value: vehicles.filter((v) => v.status === "DELIVERED").length },
-  ];
-
-  const alerts = [
-    { id: "alert-1", level: "Critical", title: "3 vehicles blocked during inspection", href: "/vehicles", text: "Audio and brake checks need approval" },
-    { id: "alert-2", level: "Warning", title: "2 transport records delayed", href: "/transport", text: "Border clearance and customs hold-ups" },
-    { id: "alert-3", level: "Info", title: "4 reservations expiring soon", href: "/sales", text: "Follow-up required within 48 hours" },
-    { id: "alert-4", level: "Warning", title: "5 vehicles waiting for documentation", href: "/tasks", text: "Registration paperwork pending" },
-  ];
-
-  const salesSeries = [
-    { name: "Sales", data: salesOverview["30 days"] },
-  ];
-
-  const locationSummary = locations.map((location) => {
-    const assignedVehicles = vehicles.filter((vehicle) => vehicle.locationId === location.id);
-    return {
-      ...location,
-      total: assignedVehicles.length,
-      available: assignedVehicles.filter((vehicle) => vehicle.status === "AVAILABLE").length,
-      reserved: assignedVehicles.filter((vehicle) => vehicle.status === "RESERVED").length,
-      preparation: assignedVehicles.filter((vehicle) => vehicle.status === "PREPARATION").length,
-      transit: assignedVehicles.filter((vehicle) => vehicle.status === "IN TRANSIT").length,
-      ready: assignedVehicles.filter((vehicle) => vehicle.status === "READY FOR DELIVERY").length,
+    const months = new Map<string, { month: string; purchased: number; sold: number; profit: number }>();
+    const slot = (key: string) => {
+      if (!months.has(key)) months.set(key, { month: key, purchased: 0, sold: 0, profit: 0 });
+      return months.get(key)!;
     };
-  });
+    for (const v of vehicles) {
+      const p = monthKey(v.purchaseDate);
+      if (p) slot(p).purchased += 1;
+      const s = monthKey(v.soldAt);
+      if (s && v.status === "sold") {
+        slot(s).sold += 1;
+        slot(s).profit += actualProfitBam(v) ?? 0;
+      }
+    }
+    const monthly = [...months.values()]
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .map((m) => ({ ...m, label: monthLabel(m.month), profit: Math.round(m.profit) }));
+
+    const statusCounts = journeyPath.map((status) => ({
+      status,
+      label: vehicleStatusLabels[status],
+      count: vehicles.filter((v) => v.status === status).length,
+    }));
+
+    const expenses = (["purchase", "transport", "customs", "vat", "repair", "other"] as const).map((key) => ({
+      key,
+      label: expenseCategoryLabels[key],
+      total: Math.round(
+        vehicles.reduce((sum, v) => sum + toBam(costLines(v).find((l) => l.key === key)?.amount ?? 0, v.currency), 0),
+      ),
+    }));
+
+    return { inventory, sold, investedInStock, expectedProfit, realisedProfit, revenue, monthly, statusCounts, expenses };
+  }, [vehicles]);
+
+  const maxStatus = Math.max(1, ...data.statusCounts.map((s) => s.count));
+  const openTasks = tasks.filter((t) => t.status !== "completed").sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const delayed = transports.filter((t) => t.status === "delayed");
+  const nameOf = (id?: string) => {
+    const v = vehicles.find((item) => item.id === id);
+    return v ? `${v.brand} ${v.model}` : undefined;
+  };
+  const memberName = (id: string) => teamMembers.find((m) => m.id === id)?.name ?? "";
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="text-xs uppercase tracking-[0.3em] text-zinc-500">Good morning, Admin</div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">Vehicle Operations Overview</h1>
-          <p className="mt-1 text-sm text-zinc-600">Overview of vehicle operations across all demo locations.</p>
-        </div>
-        <div className="inline-flex rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.26em] text-zinc-600">
-          DEMO ENVIRONMENT · SAMPLE DATA
-        </div>
-      </div>
+    <>
+      <PageHeader title="Pregled" description="Stanje zaliha, transporta i prodaje na jednom mjestu." />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {kpis.map(({ label, value, icon: Icon }) => (
-          <div key={label} className="card-surface p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">{label}</div>
-                <div className="mt-3 text-3xl font-semibold text-zinc-900">{value}</div>
+      <Panel className="mb-4">
+        <PanelHeader title="Put vozila" description="Broj vozila u svakoj fazi, od mogućeg prijedloga do prodaje." />
+        <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4 lg:grid-cols-11">
+          {data.statusCounts.map((item) => (
+            <Link
+              key={item.status}
+              href={`/vehicles?status=${item.status}`}
+              className="group relative block bg-panel px-3 py-3 transition-colors hover:bg-raised"
+            >
+              <div className="text-xs leading-tight text-muted">{item.label}</div>
+              <div className="mt-1 text-lg font-semibold tabular-nums">{item.count}</div>
+              <div className="mt-2 h-1 overflow-hidden rounded-chip bg-line">
+                <div
+                  className="ap-grow h-full rounded-chip bg-accent"
+                  style={{ width: `${(item.count / maxStatus) * 100}%` }}
+                />
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-900 text-white">
-                <Icon className="h-5 w-5" />
+            </Link>
+          ))}
+        </div>
+      </Panel>
+
+      <MetricStrip
+        className="mb-4 lg:grid-cols-4"
+        items={[
+          { label: "Vozila u zalihi", value: formatNumber(data.inventory.length), hint: "kupljena, a još neprodata" },
+          { label: "Uloženo u zalihu", value: formatMoney(data.investedInStock, "BAM"), hint: "preračunato u KM" },
+          { label: "Očekivana zarada", value: formatMoney(data.expectedProfit, "BAM"), hint: "procjena, bez PDV-a prodaje" },
+          {
+            label: "Ostvarena zarada",
+            value: formatMoney(data.realisedProfit, "BAM"),
+            hint: `${data.sold.length} prodanih vozila`,
+            tone: data.realisedProfit >= 0 ? "ok" : "danger",
+          },
+        ]}
+      />
+
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <Panel>
+          <PanelHeader title="Kupovina i prodaja po mjesecima" description="Broj vozila" />
+          <PanelBody>
+            {data.monthly.length === 0 ? (
+              <EmptyState title="Još nema podataka" />
+            ) : (
+              <div className="h-60">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={data.monthly} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                    <CartesianGrid stroke={chart.grid} vertical={false} />
+                    <XAxis dataKey="label" stroke={chart.axis} tickLine={false} fontSize={12} />
+                    <YAxis stroke={chart.axis} tickLine={false} axisLine={false} fontSize={12} allowDecimals={false} />
+                    <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#ffffff0a" }} />
+                    <Bar dataKey="purchased" name="Kupljeno" fill={chart.info} radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="sold" name="Prodato" fill={chart.accent} radius={[2, 2, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
+            )}
+          </PanelBody>
+        </Panel>
+
+        <Panel>
+          <PanelHeader title="Kretanje zarade" description="Ostvarena zarada od prodaje po mjesecima, u KM" />
+          <PanelBody>
+            {data.monthly.length === 0 ? (
+              <EmptyState title="Još nema podataka" />
+            ) : (
+              <div className="h-60">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={data.monthly} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid stroke={chart.grid} vertical={false} />
+                    <XAxis dataKey="label" stroke={chart.axis} tickLine={false} fontSize={12} />
+                    <YAxis stroke={chart.axis} tickLine={false} axisLine={false} fontSize={12} />
+                    <Tooltip contentStyle={tooltipStyle} formatter={(value) => formatMoney(Number(value), "BAM")} />
+                    <Line type="monotone" dataKey="profit" name="Zarada" stroke={chart.accent} strokeWidth={2} dot={{ r: 3 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </PanelBody>
+        </Panel>
+
+        <Panel>
+          <PanelHeader title="Troškovi po kategorijama" description="Zbir za sva vozila, u KM" />
+          <PanelBody>
+            <div className="h-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.expenses} layout="vertical" margin={{ top: 0, right: 8, left: 8, bottom: 0 }}>
+                  <CartesianGrid stroke={chart.grid} horizontal={false} />
+                  <XAxis type="number" stroke={chart.axis} tickLine={false} fontSize={12} />
+                  <YAxis type="category" dataKey="label" stroke={chart.axis} tickLine={false} axisLine={false} fontSize={12} width={72} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#ffffff0a" }} formatter={(value) => formatMoney(Number(value), "BAM")} />
+                  <Bar dataKey="total" name="Ukupno" fill={chart.accentSoft} radius={[0, 2, 2, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-          </div>
-        ))}
+          </PanelBody>
+        </Panel>
+
+        <Panel>
+          <PanelHeader title="Raspodjela po statusu" description="Broj vozila" />
+          <PanelBody>
+            <div className="h-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.statusCounts} layout="vertical" margin={{ top: 0, right: 8, left: 8, bottom: 0 }}>
+                  <CartesianGrid stroke={chart.grid} horizontal={false} />
+                  <XAxis type="number" stroke={chart.axis} tickLine={false} fontSize={12} allowDecimals={false} />
+                  <YAxis type="category" dataKey="label" stroke={chart.axis} tickLine={false} axisLine={false} fontSize={11} width={116} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#ffffff0a" }} />
+                  <Bar dataKey="count" name="Vozila" fill={chart.accent} radius={[0, 2, 2, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </PanelBody>
+        </Panel>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-900">Vehicle Status</h2>
-              <p className="text-sm text-zinc-500">Current distribution across operational stages.</p>
-            </div>
-          </div>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={52} outerRadius={92} paddingAngle={3}>
-                  {pieData.map((entry) => (
-                    <Cell
-                      key={entry.name}
-                      fill={
-                        entry.name === "Available"
-                          ? "#111827"
-                          : entry.name === "Reserved"
-                            ? "#d97706"
-                            : entry.name === "In Transit"
-                              ? "#0ea5e9"
-                              : entry.name === "Customs"
-                                ? "#8b5cf6"
-                                : entry.name === "Inspection"
-                                  ? "#f97316"
-                                  : entry.name === "Preparation"
-                                    ? "#06b6d4"
-                                    : entry.name === "Ready for Delivery"
-                                      ? "#6366f1"
-                                      : "#52525b"
-                      }
-                    />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value) => [value, "Vehicles"]} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-900">Vehicle Flow</h2>
-              <p className="text-sm text-zinc-500">Vehicle movement through operational stages.</p>
-            </div>
-          </div>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={dashboardFlowData}>
-                <defs>
-                  <linearGradient id="flowFill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="5%" stopColor="#111827" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#111827" stopOpacity={0.05} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis tickLine={false} axisLine={false} fontSize={11} />
-                <Tooltip />
-                <Area type="monotone" dataKey="value" stroke="#111827" strokeWidth={2.2} fill="url(#flowFill)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-6 grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-900">Sales Overview</h2>
-              <p className="text-sm text-zinc-500">Monthly performance across the sales funnel.</p>
-            </div>
-            <div className="flex gap-2 text-[10px] uppercase tracking-[0.2em] text-zinc-500">
-              {ns.map((period) => (
-                <span key={period} className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-1">
-                  {period}
-                </span>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel>
+          <PanelHeader title="Otvoreni zadaci" actions={<Link href="/tasks" className="text-[13px] text-accent-strong hover:underline">Svi zadaci</Link>} />
+          {openTasks.length === 0 ? (
+            <EmptyState title="Nema otvorenih zadataka" />
+          ) : (
+            <ul className="divide-y divide-line">
+              {openTasks.slice(0, 6).map((task) => (
+                <li key={task.id} className="flex items-start justify-between gap-3 px-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm">{task.title}</div>
+                    <div className="text-xs text-muted">
+                      {memberName(task.assigneeId)}, rok {formatDate(task.dueDate)}
+                    </div>
+                  </div>
+                  <Badge tone={taskPriorityTone[task.priority]}>{taskPriorityLabels[task.priority]}</Badge>
+                </li>
               ))}
-            </div>
-          </div>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={salesOverview["30 days"].map((value, index) => ({ name: `W${index + 1}`, value }))}>
-                <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis tickLine={false} axisLine={false} fontSize={11} />
-                <Tooltip />
-                <Bar dataKey="value" fill="#111827" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+            </ul>
+          )}
+        </Panel>
 
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-900">Location Overview</h2>
-              <p className="text-sm text-zinc-500">Operational performance by site.</p>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {locationSummary.map((location) => (
-              <div key={location.id} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                <div className="mb-2 flex items-center justify-between">
-                  <div>
-                    <div className="font-medium text-zinc-900">{location.name}</div>
-                    <div className="text-xs text-zinc-500">{location.city}</div>
-                  </div>
-                  <div className="text-sm font-semibold text-zinc-700">{location.total} vehicles</div>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs text-zinc-600 sm:grid-cols-5">
-                  <div className="rounded-lg bg-white px-2 py-2">Available: {location.available}</div>
-                  <div className="rounded-lg bg-white px-2 py-2">Reserved: {location.reserved}</div>
-                  <div className="rounded-lg bg-white px-2 py-2">Prep: {location.preparation}</div>
-                  <div className="rounded-lg bg-white px-2 py-2">Transit: {location.transit}</div>
-                  <div className="rounded-lg bg-white px-2 py-2">Ready: {location.ready}</div>
-                </div>
-              </div>
+        <Panel>
+          <PanelHeader title="Upozorenja" />
+          <ul className="divide-y divide-line">
+            {delayed.length === 0 && openTasks.every((t) => t.priority !== "critical") && (
+              <li className="px-4 py-6 text-center text-[13px] text-muted">Trenutno nema upozorenja.</li>
+            )}
+            {delayed.map((t) => (
+              <li key={t.id} className="px-4 py-2.5">
+                <Link href="/transport" className="block">
+                  <div className="text-sm">{nameOf(t.vehicleId)}: transport kasni</div>
+                  <div className="text-xs text-muted">{t.delayReason}</div>
+                </Link>
+              </li>
             ))}
-          </div>
-        </div>
+            {openTasks
+              .filter((t) => t.priority === "critical")
+              .map((t) => (
+                <li key={t.id} className="px-4 py-2.5">
+                  <Link href="/tasks" className="block">
+                    <div className="text-sm">{t.title}</div>
+                    <div className="text-xs text-muted">Kritičan zadatak, rok {formatDate(t.dueDate)}</div>
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </Panel>
+
+        <Panel>
+          <PanelHeader title="Nedavne aktivnosti" />
+          <ul className="divide-y divide-line">
+            {activities.slice(0, 6).map((a) => (
+              <li key={a.id} className="px-4 py-2.5">
+                <div className="text-sm">{a.detail}</div>
+                <div className="text-xs text-muted">{formatDateTime(a.timestamp)}</div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
-
-      <div className="mt-6 grid gap-6 xl:grid-cols-[0.78fr_1.22fr]">
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-900">Operational Alerts</h2>
-              <p className="text-sm text-zinc-500">Critical actions requiring review.</p>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {alerts.map((alert) => (
-              <Link key={alert.id} href={alert.href} className="block rounded-xl border border-zinc-200 bg-zinc-50 p-3 transition hover:border-zinc-300 hover:bg-white">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <span className={`badge ${alert.level === "Critical" ? "border-red-200 bg-red-50 text-red-600" : alert.level === "Warning" ? "border-amber-200 bg-amber-50 text-amber-600" : "border-sky-200 bg-sky-50 text-sky-600"}`}>
-                    {alert.level}
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-zinc-400" />
-                </div>
-                <div className="text-sm font-medium text-zinc-800">{alert.title}</div>
-                <div className="mt-1 text-xs text-zinc-500">{alert.text}</div>
-              </Link>
-            ))}
-          </div>
-        </div>
-
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-900">Recent Activity</h2>
-              <p className="text-sm text-zinc-500">Latest operational updates across the vehicle network.</p>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {activities.slice(0, 7).map((item) => (
-              <div key={item.id} className="flex gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-900 text-white">
-                  <Activity className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="font-medium text-zinc-900">{item.title}</div>
-                    <span className="text-[10px] uppercase tracking-[0.18em] text-zinc-400">{new Date(item.timestamp).toLocaleDateString("en-GB")}</span>
-                  </div>
-                  <div className="mt-1 text-sm text-zinc-600">{item.detail}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

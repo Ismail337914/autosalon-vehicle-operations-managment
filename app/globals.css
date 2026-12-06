@@ -1,29 +1,67 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f4f4f5;
-  --foreground: #111827;
+/*
+  AutoPlace design tokens.
+  Radii are derived, not guessed: a child that touches its parent's edge gets
+  (parent radius - border width); a child inset by padding p gets
+  (parent radius - border - p), and never less than a small floor.
+*/
+@theme {
+  --color-canvas: #111416;
+  --color-panel: #181c1f;
+  --color-raised: #1f2428;
+  --color-line: #2b3237;
+  --color-line-strong: #3a444b;
+
+  --color-fg: #e8edef;
+  --color-muted: #96a2a9;
+  --color-subtle: #67737a;
+
+  --color-accent: #2aa89a;
+  --color-accent-strong: #35bcad;
+  --color-accent-ink: #07211e;
+
+  --color-ok: #4fb286;
+  --color-warn: #d6a13f;
+  --color-danger: #dc6a62;
+  --color-info: #6aa9d1;
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --radius-panel: 8px;
+  --radius-flush: 7px; /* panel 8px - 1px border */
+  --radius-control: 6px;
+  --radius-chip: 4px;
+  --radius-menu-item: 3px; /* menu 8px - 1px border - 4px padding */
+  --radius-modal: 10px;
+  --radius-modal-flush: 9px; /* modal 10px - 1px border */
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  color-scheme: dark;
 }
 
 html {
-  scroll-behavior: smooth;
+  background: var(--color-canvas);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-* {
-  box-sizing: border-box;
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 button,
@@ -31,26 +69,75 @@ input,
 select,
 textarea {
   font: inherit;
+  color: inherit;
+}
+
+select option {
+  background: var(--color-panel);
+  color: var(--color-fg);
 }
 
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
-
 ::-webkit-scrollbar-track {
-  background: #f5f5f5;
+  background: var(--color-canvas);
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d8;
+  background: var(--color-line-strong);
   border-radius: 9999px;
+  border: 2px solid var(--color-canvas);
 }
 
-.card-surface {
-  @apply rounded-xl border border-zinc-200 bg-white shadow-sm;
+/* Motion: only where it answers an action or introduces the one key graphic. */
+@keyframes ap-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ap-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ap-toast {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.badge {
-  @apply inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em];
+.ap-pop {
+  animation: ap-pop 140ms ease-out;
+}
+.ap-grow {
+  transform-origin: left center;
+  animation: ap-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.ap-toast {
+  animation: ap-toast 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-pop,
+  .ap-grow,
+  .ap-toast {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
 }

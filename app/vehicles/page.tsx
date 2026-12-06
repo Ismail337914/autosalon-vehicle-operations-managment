@@ -1,194 +1,272 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Download, Filter, Plus, Search, SlidersHorizontal } from "lucide-react";
-import { useAppStore } from "@/components/app-state-provider";
-import type { Vehicle, VehicleStatus } from "@/data/types";
-import { formatCurrency, formatDate, statusTone } from "@/lib/utils";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Panel,
+  Select,
+  Table,
+  Td,
+  Th,
+} from "@/components/ui";
+import type { CurrencyCode, FuelType, Transmission, VehicleStatus } from "@/data/types";
+import { costsAreEstimates, expectedProfitBam, totalInvestment } from "@/lib/finance";
+import { fuelLabels, transmissionLabels, vehicleStatusLabels, vehicleStatusTone } from "@/lib/labels";
+import { useAppStore } from "@/lib/store";
+import { formatKm, formatMoney } from "@/lib/utils";
 
-const allStatus = [
-  "SOURCING",
-  "PURCHASED",
-  "READY FOR TRANSPORT",
-  "IN TRANSIT",
-  "CUSTOMS",
-  "ARRIVED",
-  "INSPECTION",
-  "PREPARATION",
-  "AVAILABLE",
-  "RESERVED",
-  "CONTRACT",
-  "PAYMENT",
-  "READY FOR DELIVERY",
-  "DELIVERED",
-  "BLOCKED",
-  "REPAIR",
-] as const;
+const statusOptions = Object.keys(vehicleStatusLabels) as VehicleStatus[];
 
-export default function VehiclesPage() {
-  const { vehicles, locations, teamMembers } = useAppStore();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const [location, setLocation] = useState("all");
-  const [brand, setBrand] = useState("all");
-  const [showModal, setShowModal] = useState(false);
+function AddVehicleModal({ onClose }: { onClose: () => void }) {
+  const addVehicle = useAppStore((s) => s.addVehicle);
+  const [form, setForm] = useState({
+    brand: "",
+    model: "",
+    year: String(new Date().getFullYear() - 5),
+    mileageKm: "",
+    fuel: "diesel" as FuelType,
+    transmission: "manual" as Transmission,
+    vin: "",
+    countryOfPurchase: "Njemačka",
+    currency: "EUR" as CurrencyCode,
+    purchasePrice: "",
+    estimatedResalePrice: "",
+  });
+  const [error, setError] = useState("");
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const filteredVehicles = useMemo(() => {
-    const keyword = search.toLowerCase();
-    return vehicles.filter((vehicle) => {
-      const matchesSearch =
-        !keyword ||
-        [vehicle.brand, vehicle.model, vehicle.demoId, vehicle.vin]
-          .join(" ")
-          .toLowerCase()
-          .includes(keyword);
-      const matchesStatus = status === "all" || vehicle.status === status;
-      const matchesLocation = location === "all" || vehicle.locationId === location;
-      const matchesBrand = brand === "all" || vehicle.brand === brand;
-      return matchesSearch && matchesStatus && matchesLocation && matchesBrand;
+  const submit = () => {
+    const year = Number(form.year);
+    const mileageKm = Number(form.mileageKm);
+    const purchasePrice = Number(form.purchasePrice);
+    const estimatedResalePrice = Number(form.estimatedResalePrice);
+    if (!form.brand.trim() || !form.model.trim()) return setError("Unesite marku i model.");
+    if (!Number.isInteger(year) || year < 1990 || year > new Date().getFullYear() + 1) return setError("Godište nije ispravno.");
+    if (!(mileageKm >= 0) || form.mileageKm === "") return setError("Unesite kilometražu.");
+    if (!(purchasePrice > 0)) return setError("Unesite nabavnu cijenu veću od nule.");
+    if (!(estimatedResalePrice > 0)) return setError("Unesite procijenjenu cijenu preprodaje u KM.");
+    if (form.vin.trim() && form.vin.trim().length !== 17) return setError("VIN mora imati 17 znakova.");
+    addVehicle({
+      brand: form.brand.trim(),
+      model: form.model.trim(),
+      year,
+      mileageKm,
+      fuel: form.fuel,
+      transmission: form.transmission,
+      vin: form.vin.trim().toUpperCase(),
+      countryOfPurchase: form.countryOfPurchase,
+      currency: form.currency,
+      purchasePrice,
+      resaleCurrency: "BAM",
+      estimatedResalePrice,
     });
-  }, [brand, location, search, status, vehicles]);
+    onClose();
+  };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Vehicle operations</div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">Vehicles</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700">
-            <Download className="h-4 w-4" />
-            Export
-          </button>
-          <button
-            onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white"
-          >
+    <Modal
+      title="Novo vozilo"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Odustani
+          </Button>
+          <Button variant="primary" onClick={submit}>
+            Dodaj vozilo
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Marka">
+          <Input value={form.brand} onChange={set("brand")} />
+        </Field>
+        <Field label="Model">
+          <Input value={form.model} onChange={set("model")} />
+        </Field>
+        <Field label="Godište">
+          <Input inputMode="numeric" value={form.year} onChange={set("year")} />
+        </Field>
+        <Field label="Kilometraža (km)">
+          <Input inputMode="numeric" value={form.mileageKm} onChange={set("mileageKm")} />
+        </Field>
+        <Field label="Gorivo">
+          <Select value={form.fuel} onChange={set("fuel")}>
+            {Object.entries(fuelLabels).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Mjenjač">
+          <Select value={form.transmission} onChange={set("transmission")}>
+            {Object.entries(transmissionLabels).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Zemlja kupovine">
+          <Select value={form.countryOfPurchase} onChange={set("countryOfPurchase")}>
+            <option>Njemačka</option>
+            <option>Austrija</option>
+            <option>Švicarska</option>
+          </Select>
+        </Field>
+        <Field label="VIN (nije obavezno)">
+          <Input value={form.vin} onChange={set("vin")} maxLength={17} />
+        </Field>
+        <Field label="Valuta nabave">
+          <Select value={form.currency} onChange={set("currency")}>
+            <option value="EUR">EUR</option>
+            <option value="CHF">CHF</option>
+            <option value="BAM">KM</option>
+          </Select>
+        </Field>
+        <Field label="Nabavna cijena">
+          <Input inputMode="decimal" value={form.purchasePrice} onChange={set("purchasePrice")} />
+        </Field>
+      </div>
+      <Field label="Procijenjena cijena preprodaje (KM)" hint="Vlastita procjena. Troškove uvoza dodajete kasnije.">
+        <Input inputMode="decimal" value={form.estimatedResalePrice} onChange={set("estimatedResalePrice")} />
+      </Field>
+      {error && (
+        <p role="alert" className="text-[13px] text-danger">
+          {error}
+        </p>
+      )}
+    </Modal>
+  );
+}
+
+function VehiclesList() {
+  const params = useSearchParams();
+  const vehicles = useAppStore((s) => s.vehicles);
+  const locations = useAppStore((s) => s.locations);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<string>(params.get("status") ?? "all");
+  const [adding, setAdding] = useState(false);
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return vehicles.filter(
+      (v) =>
+        (status === "all" || v.status === status) &&
+        (!q || `${v.brand} ${v.model} ${v.vin}`.toLowerCase().includes(q)),
+    );
+  }, [vehicles, query, status]);
+
+  return (
+    <>
+      <PageHeader
+        title="Vozila"
+        description="Sva vozila u evidenciji, od prijedloga za kupovinu do prodaje."
+        actions={
+          <Button variant="primary" onClick={() => setAdding(true)}>
             <Plus className="h-4 w-4" />
-            Add Vehicle
-          </button>
-        </div>
+            Novo vozilo
+          </Button>
+        }
+      />
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Pretraži po marki, modelu ili VIN-u"
+          aria-label="Pretraga vozila"
+        />
+        <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter po statusu">
+          <option value="all">Svi statusi</option>
+          {statusOptions.map((s) => (
+            <option key={s} value={s}>
+              {vehicleStatusLabels[s]}
+            </option>
+          ))}
+        </Select>
       </div>
 
-      <div className="card-surface p-4">
-        <div className="grid gap-3 md:grid-cols-5">
-          <div className="md:col-span-2 relative">
-            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-zinc-400" />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="h-10 w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-9 text-sm outline-none focus:border-zinc-400"
-              placeholder="Search vehicle, demo ID, VIN"
-            />
-          </div>
-          <select value={brand} onChange={(e) => setBrand(e.target.value)} className="h-10 rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm">
-            <option value="all">All brands</option>
-            {Array.from(new Set(vehicles.map((item) => item.brand))).map((brandName) => (
-              <option key={brandName} value={brandName}>{brandName}</option>
-            ))}
-          </select>
-          <select value={location} onChange={(e) => setLocation(e.target.value)} className="h-10 rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm">
-            <option value="all">All locations</option>
-            {locations.map((locationItem) => (
-              <option key={locationItem.id} value={locationItem.id}>{locationItem.name}</option>
-            ))}
-          </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm">
-            <option value="all">All statuses</option>
-            {allStatus.map((nextStatus) => (
-              <option key={nextStatus} value={nextStatus}>{nextStatus}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="mt-4 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="bg-zinc-50 text-xs uppercase tracking-[0.2em] text-zinc-500">
+      <Panel>
+        {rows.length === 0 ? (
+          <EmptyState
+            title="Nema vozila za ovaj filter"
+            text="Promijenite pretragu ili status, ili dodajte novo vozilo."
+            action={
+              <Button onClick={() => setAdding(true)}>
+                <Plus className="h-4 w-4" />
+                Novo vozilo
+              </Button>
+            }
+          />
+        ) : (
+          <Table>
+            <thead>
               <tr>
-                <th className="px-4 py-3">Vehicle</th>
-                <th className="px-4 py-3">Year</th>
-                <th className="px-4 py-3">Mileage</th>
-                <th className="px-4 py-3">VIN / Demo ID</th>
-                <th className="px-4 py-3">Price</th>
-                <th className="px-4 py-3">Location</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Salesperson</th>
-                <th className="px-4 py-3">Updated</th>
+                <Th>Vozilo</Th>
+                <Th>Status</Th>
+                <Th>Lokacija</Th>
+                <Th align="right">Kilometraža</Th>
+                <Th align="right">Ukupno uloženo</Th>
+                <Th align="right">Procjena prodaje</Th>
+                <Th align="right">Očekivana zarada</Th>
               </tr>
             </thead>
             <tbody>
-              {filteredVehicles.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-zinc-500">
-                    No vehicles match your filters.
-                    <div className="mt-3 flex justify-center">
-                      <button onClick={() => { setSearch(""); setBrand("all"); setStatus("all"); setLocation("all"); }} className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
-                        Clear filters
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                filteredVehicles.map((vehicle) => {
-                  const location = locations.find((item) => item.id === vehicle.locationId);
-                  const salesperson = teamMembers.find((member) => member.id === vehicle.salespersonId);
-                  return (
-                    <tr key={vehicle.id} className="border-t border-zinc-200 hover:bg-zinc-50">
-                      <td className="px-4 py-3">
-                        <Link href={`/vehicles/${vehicle.id}`} className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-900 text-xs font-semibold text-white">
-                            {vehicle.brand.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="font-medium text-zinc-900">{vehicle.brand} {vehicle.model}</div>
-                            <div className="text-xs text-zinc-500">{vehicle.demoId}</div>
-                          </div>
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-zinc-700">{vehicle.year}</td>
-                      <td className="px-4 py-3 text-zinc-700">{vehicle.mileage.toLocaleString()} km</td>
-                      <td className="px-4 py-3 text-zinc-700">{vehicle.vin}</td>
-                      <td className="px-4 py-3 text-zinc-700">{formatCurrency(vehicle.salePrice ?? vehicle.purchasePrice)}</td>
-                      <td className="px-4 py-3 text-zinc-700">{location?.name ?? "Unknown"}</td>
-                      <td className="px-4 py-3"><span className={`badge ${statusTone(vehicle.status)}`}>{vehicle.status}</span></td>
-                      <td className="px-4 py-3 text-zinc-700">{salesperson?.name ?? "Unassigned"}</td>
-                      <td className="px-4 py-3 text-zinc-700">{formatDate(vehicle.updatedAt)}</td>
-                    </tr>
-                  );
-                })
-              )}
+              {rows.map((v) => {
+                const profit = expectedProfitBam(v);
+                return (
+                  <tr key={v.id} className="hover:bg-raised/40">
+                    <Td>
+                      <Link href={`/vehicles/${v.id}`} className="font-medium hover:text-accent-strong">
+                        {v.brand} {v.model}
+                      </Link>
+                      <div className="text-xs text-muted">
+                        {v.year}, {fuelLabels[v.fuel]}, {v.countryOfPurchase}
+                      </div>
+                    </Td>
+                    <Td>
+                      <Badge tone={vehicleStatusTone[v.status]}>{vehicleStatusLabels[v.status]}</Badge>
+                    </Td>
+                    <Td className="text-muted">{locations.find((l) => l.id === v.locationId)?.name ?? "Još nije u BiH"}</Td>
+                    <Td align="right">{formatKm(v.mileageKm)}</Td>
+                    <Td align="right">
+                      {formatMoney(totalInvestment(v), v.currency)}
+                      {costsAreEstimates(v) && <div className="text-xs text-warn">procjena</div>}
+                    </Td>
+                    <Td align="right">{formatMoney(v.estimatedResalePrice, v.resaleCurrency)}</Td>
+                    <Td align="right" className={profit < 0 ? "text-danger" : "text-ok"}>
+                      {formatMoney(profit, "BAM")}
+                    </Td>
+                  </tr>
+                );
+              })}
             </tbody>
-          </table>
-        </div>
-      </div>
+          </Table>
+        )}
+      </Panel>
 
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"> 
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Demo</div>
-                <h2 className="mt-1 text-xl font-semibold">Add Vehicle</h2>
-              </div>
-              <button onClick={() => setShowModal(false)} className="text-zinc-500">×</button>
-            </div>
-            <div className="space-y-3">
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Brand" defaultValue="BMW" />
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Model" defaultValue="X5 xDrive30d" />
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Demo ID" defaultValue="AUTO-DEMO-099" />
-              <input className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm" placeholder="Price" defaultValue="€58,900" />
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button onClick={() => setShowModal(false)} className="rounded-lg border border-zinc-200 px-3 py-2 text-sm">Cancel</button>
-              <button onClick={() => setShowModal(false)} className="rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white">Save Demo Vehicle</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      {adding && <AddVehicleModal onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+export default function VehiclesPage() {
+  return (
+    <Suspense>
+      <VehiclesList />
+    </Suspense>
   );
 }
