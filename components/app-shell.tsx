@@ -21,17 +21,56 @@ import { useAppStore } from "@/lib/store";
 import { vehicleStatusLabels } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/dashboard", label: "Pregled", icon: Gauge },
+const mainNav = [
+  { href: "/dashboard", label: "Početna", icon: Gauge },
   { href: "/vehicles", label: "Vozila", icon: CarFront },
-  { href: "/transport", label: "Transport", icon: Truck },
-  { href: "/locations", label: "Lokacije", icon: MapPinned },
   { href: "/sales", label: "Prodaja", icon: BarChart3 },
   { href: "/tasks", label: "Zadaci", icon: ClipboardList },
+];
+
+const moreNav = [
+  { href: "/transport", label: "Transport", icon: Truck },
+  { href: "/locations", label: "Lokacije", icon: MapPinned },
   { href: "/reports", label: "Izvještaji", icon: FileBarChart },
   { href: "/team", label: "Tim", icon: Users },
   { href: "/settings", label: "Postavke", icon: Settings },
 ];
+
+function NavGroup({
+  items,
+  pathname,
+  onNavigate,
+  small,
+}: {
+  items: typeof mainNav;
+  pathname: string;
+  onNavigate: () => void;
+  small?: boolean;
+}) {
+  return (
+    <div className="space-y-0.5">
+      {items.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || pathname.startsWith(`${href}/`);
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-control px-3 transition-colors",
+              small ? "py-1.5 text-[13px]" : "py-2.5 text-sm font-medium",
+              active ? "bg-raised text-fg" : "text-muted hover:bg-raised/60 hover:text-fg",
+            )}
+          >
+            <Icon className={cn("h-4 w-4", active && "text-accent-strong")} />
+            {label}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
 
 function NavContent({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   return (
@@ -41,25 +80,10 @@ function NavContent({ pathname, onNavigate }: { pathname: string; onNavigate: ()
           Auto<span className="text-accent-strong">Place</span>
         </span>
       </div>
-      <nav className="flex-1 space-y-0.5 p-3">
-        {navItems.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <Link
-              key={href}
-              href={href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium transition-colors",
-                active ? "bg-raised text-fg" : "text-muted hover:bg-raised/60 hover:text-fg",
-              )}
-            >
-              <Icon className={cn("h-4 w-4", active && "text-accent-strong")} />
-              {label}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 overflow-y-auto p-3">
+        <NavGroup items={mainNav} pathname={pathname} onNavigate={onNavigate} />
+        <div className="mt-5 mb-1 px-3 text-xs text-subtle">Ostalo</div>
+        <NavGroup items={moreNav} pathname={pathname} onNavigate={onNavigate} small />
       </nav>
       <div className="border-t border-line p-4 text-xs text-subtle">Demo podaci, još nisu povezani s bazom.</div>
     </div>

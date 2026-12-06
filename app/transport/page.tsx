@@ -18,8 +18,6 @@ const nextStatus: Partial<Record<TransportStatus, { to: TransportStatus; label: 
 export default function TransportPage() {
   const transports = useAppStore((s) => s.transports);
   const vehicles = useAppStore((s) => s.vehicles);
-  const locations = useAppStore((s) => s.locations);
-  const teamMembers = useAppStore((s) => s.teamMembers);
   const updateTransportStatus = useAppStore((s) => s.updateTransportStatus);
   const [delayFor, setDelayFor] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -48,9 +46,7 @@ export default function TransportPage() {
             <thead>
               <tr>
                 <Th>Vozilo</Th>
-                <Th>Relacija</Th>
-                <Th>Prevoznik</Th>
-                <Th>Očekivani dolazak</Th>
+                <Th>Dolazak</Th>
                 <Th>Status</Th>
                 <Th>Akcija</Th>
               </tr>
@@ -69,12 +65,8 @@ export default function TransportPage() {
                       ) : (
                         "–"
                       )}
-                      <div className="text-xs text-muted">{teamMembers.find((m) => m.id === t.assigneeId)?.name}</div>
+                      <div className="text-xs text-muted">{t.company}</div>
                     </Td>
-                    <Td className="text-muted">
-                      {t.pickupLocation} do {locations.find((l) => l.id === t.destinationLocationId)?.name}
-                    </Td>
-                    <Td className="text-muted">{t.company}</Td>
                     <Td>{formatDate(t.estimatedArrival)}</Td>
                     <Td>
                       <Badge tone={transportStatusTone[t.status]}>{transportStatusLabels[t.status]}</Badge>

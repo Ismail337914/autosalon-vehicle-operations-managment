@@ -13,12 +13,10 @@ import {
   Modal,
   PageHeader,
   Panel,
-  PanelBody,
   Select,
-  Table,
-  Tabs,
-  Td,
-  Th,
+  MetricStrip,
+  PanelBody,
+  PanelHeader,
 } from "@/components/ui";
 import { journeyPath, validNextStatuses, type VehicleStatus } from "@/data/types";
 import {
@@ -33,7 +31,6 @@ import {
 import {
   documentStatusLabels,
   documentStatusTone,
-  documentTypeLabels,
   expenseCategoryLabels,
   fuelLabels,
   repairStatusLabels,
@@ -44,19 +41,19 @@ import {
   vehicleStatusTone,
 } from "@/lib/labels";
 import { useAppStore } from "@/lib/store";
-import { cn, formatDate, formatDateTime, formatKm, formatMoney, formatPercent } from "@/lib/utils";
+import { formatDate, formatDateTime, formatKm, formatMoney, formatPercent } from "@/lib/utils";
 
-type TabId = "overview" | "financials" | "images" | "documents" | "repairs" | "transport" | "history";
-
-const tabs: Array<{ id: TabId; label: string }> = [
-  { id: "overview", label: "Pregled" },
-  { id: "financials", label: "Finansije" },
-  { id: "images", label: "Slike" },
-  { id: "documents", label: "Dokumenti" },
-  { id: "repairs", label: "Popravke" },
-  { id: "transport", label: "Transport" },
-  { id: "history", label: "Historija" },
-];
+function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  return (
+    <details className="group overflow-hidden rounded-panel border border-line bg-panel">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium hover:bg-raised/40">
+        {title}
+        <span className="text-[13px] font-normal text-muted">{count}</span>
+      </summary>
+      <div className="border-t border-line p-4">{children}</div>
+    </details>
+  );
+}
 
 export default function VehicleDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -64,7 +61,6 @@ export default function VehicleDetailPage() {
   const { vehicles, locations, teamMembers, statusHistory, transports, repairs, documents, changeVehicleStatus, reserveVehicle } = store;
   const vehicle = vehicles.find((v) => v.id === id);
 
-  const [tab, setTab] = useState<TabId>("overview");
   const [statusModal, setStatusModal] = useState<VehicleStatus | null>(null);
   const [reserveOpen, setReserveOpen] = useState(false);
   const [salePrice, setSalePrice] = useState("");
@@ -162,9 +158,9 @@ export default function VehicleDetailPage() {
             <Badge tone={vehicleStatusTone[vehicle.status]} className="self-center">
               {vehicleStatusLabels[vehicle.status]}
             </Badge>
-            {nextOptions.map((next) => (
-              <Button key={next} variant={next === "archived" ? "ghost" : "primary"} onClick={() => startStatusChange(next)}>
-                {next === "reserved" ? "Rezerviši" : `Označi: ${vehicleStatusLabels[next]}`}
+            {nextOptions.map((next, i) => (
+              <Button key={next} variant={i === 0 && next !== "archived" ? "primary" : "ghost"} onClick={() => startStatusChange(next)}>
+                {next === "reserved" ? "Rezerviši" : next === "archived" ? "Arhiviraj" : `Sljedeće: ${vehicleStatusLabels[next]}`}
               </Button>
             ))}
           </>
@@ -172,195 +168,141 @@ export default function VehicleDetailPage() {
       />
 
       <Panel className="mb-4">
-        <ol className="flex overflow-x-auto">
-          {path.map((s, i) => {
-            const done = i < currentIndex;
-            const current = i === currentIndex;
-            return (
-              <li
-                key={s}
-                className={cn(
-                  "min-w-28 flex-1 border-r border-line px-3 py-2.5 last:border-r-0",
-                  current && "bg-raised",
-                )}
-                aria-current={current ? "step" : undefined}
-              >
-                <div className={cn("mb-2 h-1 rounded-chip", done || current ? "bg-accent" : "bg-line")} />
-                <div className={cn("text-xs", current ? "font-medium text-fg" : done ? "text-muted" : "text-subtle")}>
-                  {vehicleStatusLabels[s]}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <div className="px-4 py-3">
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <span className="text-sm font-medium">{vehicleStatusLabels[vehicle.status]}</span>
+            <span className="text-[13px] text-muted">
+              Korak {Math.max(currentIndex, 0) + 1} od {path.length}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-chip bg-line">
+            <div
+              className="h-full rounded-chip bg-accent"
+              style={{ width: `${((Math.max(currentIndex, 0) + 1) / path.length) * 100}%` }}
+            />
+          </div>
+        </div>
       </Panel>
 
-      <Panel>
-        <Tabs tabs={tabs} value={tab} onChange={setTab} />
-        <PanelBody>
-          {tab === "overview" && (
-            <div className="grid gap-6 md:grid-cols-2">
-              <DetailList
-                items={[
-                  { label: "Marka i model", value: `${vehicle.brand} ${vehicle.model}` },
-                  { label: "Godište", value: vehicle.year },
-                  { label: "Kilometraža", value: formatKm(vehicle.mileageKm) },
-                  { label: "Gorivo", value: fuelLabels[vehicle.fuel] },
-                  { label: "Mjenjač", value: transmissionLabels[vehicle.transmission] },
-                  { label: "VIN", value: <span className="font-mono text-[13px]">{vehicle.vin || "–"}</span> },
-                ]}
-              />
-              <DetailList
-                items={[
-                  { label: "Zemlja kupovine", value: vehicle.countryOfPurchase },
-                  { label: "Datum kupovine", value: vehicle.purchaseDate ? formatDate(vehicle.purchaseDate) : "–" },
-                  {
-                    label: "Lokacija",
-                    value: location ? (
-                      <Link href={`/locations/${location.id}`} className="text-accent-strong hover:underline">
-                        {location.name}
-                      </Link>
-                    ) : (
-                      "Još nije u BiH"
-                    ),
-                  },
-                  { label: "Prodavač", value: nameOf(vehicle.salespersonId) },
-                  { label: "Prodato", value: vehicle.soldAt ? formatDate(vehicle.soldAt) : "–" },
-                ]}
-              />
-            </div>
-          )}
+      <MetricStrip
+        className="mb-4 sm:grid-cols-3"
+        items={[
+          { label: "Uloženo", value: formatMoney(investedBam, "BAM"), hint: estimate ? "procjena troškova" : "potvrđeni troškovi" },
+          { label: "Cijena prodaje", value: formatMoney(vehicle.actualSalePrice ?? vehicle.estimatedResalePrice, vehicle.resaleCurrency) },
+          {
+            label: actual !== undefined ? "Zarada" : "Očekivana zarada",
+            value: formatMoney(actual ?? expected, "BAM"),
+            hint: `ROI ${formatPercent(roiPercent(actual ?? expected, investedBam))}`,
+            tone: (actual ?? expected) >= 0 ? "ok" : "danger",
+          },
+        ]}
+      />
 
-          {tab === "financials" && (
-            <div className="grid gap-6 md:grid-cols-2">
-              <div>
-                <div className="mb-3 flex items-center gap-2">
-                  <h3 className="text-sm font-semibold">Troškovi nabave</h3>
-                  <Badge tone={estimate ? "warn" : "ok"}>{estimate ? "Procjena" : "Potvrđeno"}</Badge>
-                </div>
-                <DetailList
-                  items={[
-                    ...costLines(vehicle).map((line) => ({
-                      label: expenseCategoryLabels[line.key],
-                      value: formatMoney(line.amount, vehicle.currency),
-                    })),
-                    { label: "Ukupno uloženo", value: <strong>{formatMoney(invested, vehicle.currency)}</strong> },
-                  ]}
-                />
-                {estimate && (
-                  <p className="mt-3 text-xs text-muted">
-                    Troškovi se smatraju procjenom dok vozilo ne stigne u BiH. Ovo nije zvaničan obračun carine.
-                  </p>
-                )}
-              </div>
-              <div>
-                <h3 className="mb-3 text-sm font-semibold">Zarada</h3>
-                <DetailList
-                  items={[
-                    { label: "Ukupno uloženo u KM", value: formatMoney(investedBam, "BAM") },
-                    { label: "Procjena prodaje", value: formatMoney(vehicle.estimatedResalePrice, vehicle.resaleCurrency) },
-                    { label: "Očekivana zarada", value: formatMoney(expected, "BAM") },
-                    { label: "Očekivani ROI", value: formatPercent(roiPercent(expected, investedBam)) },
-                    ...(actual !== undefined
-                      ? [
-                          { label: "Stvarna prodajna cijena", value: formatMoney(vehicle.actualSalePrice ?? 0, vehicle.resaleCurrency) },
-                          { label: "Ostvarena zarada", value: formatMoney(actual, "BAM") },
-                          { label: "Ostvareni ROI", value: formatPercent(roiPercent(actual, investedBam)) },
-                        ]
-                      : []),
-                  ]}
-                />
-              </div>
-            </div>
-          )}
-
-          {tab === "images" && (
-            <EmptyState
-              title="Nema slika"
-              text="Učitavanje slika postaje dostupno kad se aplikacija poveže s bazom i prostorom za datoteke."
+      <div className="mb-4 grid gap-4 md:grid-cols-2">
+        <Panel>
+          <PanelHeader title="Podaci o vozilu" />
+          <PanelBody>
+            <DetailList
+              items={[
+                { label: "Godište", value: vehicle.year },
+                { label: "Kilometraža", value: formatKm(vehicle.mileageKm) },
+                { label: "Gorivo", value: fuelLabels[vehicle.fuel] },
+                { label: "Mjenjač", value: transmissionLabels[vehicle.transmission] },
+                { label: "Kupljeno u", value: vehicle.countryOfPurchase },
+                {
+                  label: "Lokacija",
+                  value: location ? (
+                    <Link href={`/locations/${location.id}`} className="text-accent-strong hover:underline">
+                      {location.name}
+                    </Link>
+                  ) : (
+                    "Još nije u BiH"
+                  ),
+                },
+              ]}
             />
+          </PanelBody>
+        </Panel>
+        <Panel>
+          <PanelHeader title="Troškovi" />
+          <PanelBody>
+            <DetailList
+              items={[
+                ...costLines(vehicle)
+                  .filter((l) => l.amount > 0)
+                  .map((l) => ({ label: expenseCategoryLabels[l.key], value: formatMoney(l.amount, vehicle.currency) })),
+                { label: "Ukupno", value: <strong>{formatMoney(invested, vehicle.currency)}</strong> },
+              ]}
+            />
+            {estimate && (
+              <p className="mt-3 text-xs text-muted">Procjena dok vozilo ne stigne u BiH. Nije zvaničan obračun carine.</p>
+            )}
+          </PanelBody>
+        </Panel>
+      </div>
+
+      <div className="grid gap-2">
+        <Section title="Transport" count={transport ? 1 : 0}>
+          {transport ? (
+            <DetailList
+              items={[
+                { label: "Status", value: <Badge tone={transportStatusTone[transport.status]}>{transportStatusLabels[transport.status]}</Badge> },
+                { label: "Prevoznik", value: transport.company },
+                { label: "Očekivani dolazak", value: formatDate(transport.estimatedArrival) },
+                ...(transport.delayReason ? [{ label: "Razlog kašnjenja", value: transport.delayReason }] : []),
+              ]}
+            />
+          ) : (
+            <p className="text-[13px] text-muted">Transport još nije planiran.</p>
           )}
-
-          {tab === "documents" &&
-            (docs.length === 0 ? (
-              <EmptyState title="Nema dokumenata za ovo vozilo" />
-            ) : (
-              <ul className="divide-y divide-line">
-                {docs.map((d) => (
-                  <li key={d.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <div>
-                      <div className="text-sm">{d.title}</div>
-                      <div className="text-xs text-muted">{documentTypeLabels[d.type]}</div>
-                    </div>
-                    <Badge tone={documentStatusTone[d.status]}>{documentStatusLabels[d.status]}</Badge>
-                  </li>
-                ))}
-              </ul>
-            ))}
-
-          {tab === "repairs" &&
-            (vehicleRepairs.length === 0 ? (
-              <EmptyState title="Nema evidentiranih popravki" />
-            ) : (
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Opis</Th>
-                    <Th>Servis</Th>
-                    <Th>Status</Th>
-                    <Th>Početak</Th>
-                    <Th>Završetak</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vehicleRepairs.map((r) => (
-                    <tr key={r.id}>
-                      <Td>{r.description}</Td>
-                      <Td className="text-muted">{r.vendor}</Td>
-                      <Td>{repairStatusLabels[r.status]}</Td>
-                      <Td>{r.startedOn ? formatDate(r.startedOn) : "–"}</Td>
-                      <Td>{r.completedOn ? formatDate(r.completedOn) : "–"}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            ))}
-
-          {tab === "transport" &&
-            (!transport ? (
-              <EmptyState title="Transport još nije planiran" />
-            ) : (
-              <DetailList
-                items={[
-                  { label: "Status", value: <Badge tone={transportStatusTone[transport.status]}>{transportStatusLabels[transport.status]}</Badge> },
-                  { label: "Preuzimanje", value: transport.pickupLocation },
-                  { label: "Odredište", value: locations.find((l) => l.id === transport.destinationLocationId)?.name ?? "–" },
-                  { label: "Prevoznik", value: transport.company },
-                  { label: "Zadužena osoba", value: nameOf(transport.assigneeId) },
-                  { label: "Očekivani dolazak", value: formatDate(transport.estimatedArrival) },
-                  ...(transport.actualArrival ? [{ label: "Stvarni dolazak", value: formatDate(transport.actualArrival) }] : []),
-                  ...(transport.delayReason ? [{ label: "Razlog kašnjenja", value: transport.delayReason }] : []),
-                ]}
-              />
-            ))}
-
-          {tab === "history" && (
-            <ol className="divide-y divide-line">
-              {history.map((h) => (
-                <li key={h.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <div className="text-sm">
-                    {h.from ? `${vehicleStatusLabels[h.from]} → ${vehicleStatusLabels[h.to]}` : `Dodato kao: ${vehicleStatusLabels[h.to]}`}
+        </Section>
+        <Section title="Popravke" count={vehicleRepairs.length}>
+          {vehicleRepairs.length === 0 ? (
+            <p className="text-[13px] text-muted">Nema evidentiranih popravki.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {vehicleRepairs.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                  <div>
+                    <div className="text-sm">{r.description}</div>
+                    <div className="text-xs text-muted">{r.vendor}</div>
                   </div>
-                  <div className="text-xs text-muted">
-                    {formatDateTime(h.changedAt)}
-                    {h.note ? `, ${h.note}` : ""}
-                  </div>
+                  <span className="text-[13px] text-muted">{repairStatusLabels[r.status]}</span>
                 </li>
               ))}
-            </ol>
+            </ul>
           )}
-        </PanelBody>
-      </Panel>
+        </Section>
+        <Section title="Dokumenti" count={docs.length}>
+          {docs.length === 0 ? (
+            <p className="text-[13px] text-muted">Nema dokumenata.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {docs.map((d) => (
+                <li key={d.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                  <span className="text-sm">{d.title}</span>
+                  <Badge tone={documentStatusTone[d.status]}>{documentStatusLabels[d.status]}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+        <Section title="Historija" count={history.length}>
+          <ol className="divide-y divide-line">
+            {history.map((h) => (
+              <li key={h.id} className="py-2 first:pt-0 last:pb-0">
+                <div className="text-sm">
+                  {h.from ? `${vehicleStatusLabels[h.from]} → ${vehicleStatusLabels[h.to]}` : `Dodato: ${vehicleStatusLabels[h.to]}`}
+                </div>
+                <div className="text-xs text-muted">
+                  {formatDateTime(h.changedAt)}
+                  {h.note ? `, ${h.note}` : ""}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      </div>
 
       {statusModal && (
         <Modal

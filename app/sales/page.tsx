@@ -5,7 +5,7 @@ import { Badge, Button, EmptyState, PageHeader, Panel, Table, Td, Th } from "@/c
 import type { SaleStage } from "@/data/types";
 import { saleStageLabels } from "@/lib/labels";
 import { useAppStore } from "@/lib/store";
-import { formatDate, formatMoney } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 
 const stages: SaleStage[] = ["reserved", "contract", "payment", "delivered"];
 const nextLabel: Partial<Record<SaleStage, string>> = {
@@ -17,15 +17,20 @@ const nextLabel: Partial<Record<SaleStage, string>> = {
 export default function SalesPage() {
   const sales = useAppStore((s) => s.sales);
   const vehicles = useAppStore((s) => s.vehicles);
-  const teamMembers = useAppStore((s) => s.teamMembers);
   const advanceSale = useAppStore((s) => s.advanceSale);
 
   return (
     <>
       <PageHeader title="Prodaja" description="Rezervacije i prodaje po fazama. Rezervaciju započinjete na stranici vozila." />
+      {sales.length === 0 && (
+        <Panel>
+          <EmptyState title="Nema aktivnih prodaja" text="Rezervaciju započnite na stranici vozila koje je spremno za prodaju." />
+        </Panel>
+      )}
       <div className="grid gap-4">
         {stages.map((stage) => {
           const rows = sales.filter((s) => s.stage === stage);
+          if (rows.length === 0) return null;
           return (
             <Panel key={stage}>
               <header className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -40,10 +45,7 @@ export default function SalesPage() {
                     <tr>
                       <Th>Vozilo</Th>
                       <Th>Kupac</Th>
-                      <Th>Prodavač</Th>
                       <Th align="right">Cijena</Th>
-                      <Th align="right">Depozit</Th>
-                      <Th>Od</Th>
                       <Th>Akcija</Th>
                     </tr>
                   </thead>
@@ -62,10 +64,7 @@ export default function SalesPage() {
                             )}
                           </Td>
                           <Td>{s.customerName}</Td>
-                          <Td className="text-muted">{teamMembers.find((m) => m.id === s.salespersonId)?.name}</Td>
                           <Td align="right">{formatMoney(s.price, s.currency)}</Td>
-                          <Td align="right">{formatMoney(s.deposit, s.currency)}</Td>
-                          <Td>{formatDate(s.stageSince)}</Td>
                           <Td>
                             {nextLabel[s.stage] && (
                               <Button size="sm" onClick={() => advanceSale(s.id)}>

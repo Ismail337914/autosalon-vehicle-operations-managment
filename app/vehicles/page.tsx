@@ -19,7 +19,7 @@ import {
   Th,
 } from "@/components/ui";
 import type { CurrencyCode, FuelType, Transmission, VehicleStatus } from "@/data/types";
-import { costsAreEstimates, expectedProfitBam, totalInvestment } from "@/lib/finance";
+import { costsAreEstimates, expectedProfitBam } from "@/lib/finance";
 import { fuelLabels, transmissionLabels, vehicleStatusLabels, vehicleStatusTone } from "@/lib/labels";
 import { useAppStore } from "@/lib/store";
 import { formatKm, formatMoney } from "@/lib/utils";
@@ -42,6 +42,7 @@ function AddVehicleModal({ onClose }: { onClose: () => void }) {
     estimatedResalePrice: "",
   });
   const [error, setError] = useState("");
+  const [more, setMore] = useState(false);
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -101,50 +102,60 @@ function AddVehicleModal({ onClose }: { onClose: () => void }) {
         <Field label="Kilometraža (km)">
           <Input inputMode="numeric" value={form.mileageKm} onChange={set("mileageKm")} />
         </Field>
-        <Field label="Gorivo">
-          <Select value={form.fuel} onChange={set("fuel")}>
-            {Object.entries(fuelLabels).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </Select>
+        <Field label="Kupovna cijena">
+          <div className="grid grid-cols-[1fr_84px] gap-2">
+            <Input inputMode="decimal" value={form.purchasePrice} onChange={set("purchasePrice")} />
+            <Select value={form.currency} onChange={set("currency")} aria-label="Valuta">
+              <option value="EUR">EUR</option>
+              <option value="CHF">CHF</option>
+              <option value="BAM">KM</option>
+            </Select>
+          </div>
         </Field>
-        <Field label="Mjenjač">
-          <Select value={form.transmission} onChange={set("transmission")}>
-            {Object.entries(transmissionLabels).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Zemlja kupovine">
-          <Select value={form.countryOfPurchase} onChange={set("countryOfPurchase")}>
-            <option>Njemačka</option>
-            <option>Austrija</option>
-            <option>Švicarska</option>
-          </Select>
-        </Field>
-        <Field label="VIN (nije obavezno)">
-          <Input value={form.vin} onChange={set("vin")} maxLength={17} />
-        </Field>
-        <Field label="Valuta nabave">
-          <Select value={form.currency} onChange={set("currency")}>
-            <option value="EUR">EUR</option>
-            <option value="CHF">CHF</option>
-            <option value="BAM">KM</option>
-          </Select>
-        </Field>
-        <Field label="Nabavna cijena">
-          <Input inputMode="decimal" value={form.purchasePrice} onChange={set("purchasePrice")} />
+        <Field label="Cijena prodaje (KM)">
+          <Input inputMode="decimal" value={form.estimatedResalePrice} onChange={set("estimatedResalePrice")} />
         </Field>
       </div>
-      <Field label="Procijenjena cijena preprodaje (KM)" hint="Vlastita procjena. Troškove uvoza dodajete kasnije.">
-        <Input inputMode="decimal" value={form.estimatedResalePrice} onChange={set("estimatedResalePrice")} />
-      </Field>
-      {error && (
-        <p role="alert" className="text-[13px] text-danger">
+      <button
+        type="button"
+        onClick={() => setMore((m) => !m)}
+        aria-expanded={more}
+        className="justify-self-start text-[13px] text-accent-strong hover:underline"
+      >
+        {more ? "Sakrij dodatne podatke" : "Dodatni podaci (gorivo, mjenjač, VIN)"}
+      </button>
+      {more && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Gorivo">
+            <Select value={form.fuel} onChange={set("fuel")}>
+              {Object.entries(fuelLabels).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Mjenjač">
+            <Select value={form.transmission} onChange={set("transmission")}>
+              {Object.entries(transmissionLabels).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Zemlja kupovine">
+            <Select value={form.countryOfPurchase} onChange={set("countryOfPurchase")}>
+              <option>Njemačka</option>
+              <option>Austrija</option>
+              <option>Švicarska</option>
+            </Select>
+          </Field>
+          <Field label="VIN">
+            <Input value={form.vin} onChange={set("vin")} maxLength={17} />
+          </Field>
+        </div>
+      )}
           {error}
         </p>
       )}
@@ -155,7 +166,6 @@ function AddVehicleModal({ onClose }: { onClose: () => void }) {
 function VehiclesList() {
   const params = useSearchParams();
   const vehicles = useAppStore((s) => s.vehicles);
-  const locations = useAppStore((s) => s.locations);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<string>(params.get("status") ?? "all");
   const [adding, setAdding] = useState(false);
@@ -217,11 +227,8 @@ function VehiclesList() {
               <tr>
                 <Th>Vozilo</Th>
                 <Th>Status</Th>
-                <Th>Lokacija</Th>
-                <Th align="right">Kilometraža</Th>
-                <Th align="right">Ukupno uloženo</Th>
-                <Th align="right">Procjena prodaje</Th>
-                <Th align="right">Očekivana zarada</Th>
+                <Th align="right">Cijena prodaje</Th>
+                <Th align="right">Zarada</Th>
               </tr>
             </thead>
             <tbody>
@@ -234,21 +241,16 @@ function VehiclesList() {
                         {v.brand} {v.model}
                       </Link>
                       <div className="text-xs text-muted">
-                        {v.year}, {fuelLabels[v.fuel]}, {v.countryOfPurchase}
+                        {v.year}, {formatKm(v.mileageKm)}
                       </div>
                     </Td>
                     <Td>
                       <Badge tone={vehicleStatusTone[v.status]}>{vehicleStatusLabels[v.status]}</Badge>
                     </Td>
-                    <Td className="text-muted">{locations.find((l) => l.id === v.locationId)?.name ?? "Još nije u BiH"}</Td>
-                    <Td align="right">{formatKm(v.mileageKm)}</Td>
-                    <Td align="right">
-                      {formatMoney(totalInvestment(v), v.currency)}
-                      {costsAreEstimates(v) && <div className="text-xs text-warn">procjena</div>}
-                    </Td>
                     <Td align="right">{formatMoney(v.estimatedResalePrice, v.resaleCurrency)}</Td>
                     <Td align="right" className={profit < 0 ? "text-danger" : "text-ok"}>
                       {formatMoney(profit, "BAM")}
+                      {costsAreEstimates(v) && <div className="text-xs text-muted">procjena</div>}
                     </Td>
                   </tr>
                 );
