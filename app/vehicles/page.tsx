@@ -156,6 +156,8 @@ function AddVehicleModal({ onClose }: { onClose: () => void }) {
           </Field>
         </div>
       )}
+      {error && (
+        <p role="alert" className="text-[13px] text-danger">
           {error}
         </p>
       )}
