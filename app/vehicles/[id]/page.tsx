@@ -175,9 +175,9 @@ export default function VehicleDetailPage() {
               Korak {Math.max(currentIndex, 0) + 1} od {path.length}
             </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-chip bg-line">
+          <div className="h-1.5 overflow-hidden rounded-full bg-line">
             <div
-              className="h-full rounded-chip bg-accent"
+              className="h-full rounded-full bg-accent"
               style={{ width: `${((Math.max(currentIndex, 0) + 1) / path.length) * 100}%` }}
             />
           </div>

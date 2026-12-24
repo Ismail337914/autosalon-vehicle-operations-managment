@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "geometry": "node scripts/geometry.mjs",
+    "prebuild": "node scripts/geometry.mjs --check",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

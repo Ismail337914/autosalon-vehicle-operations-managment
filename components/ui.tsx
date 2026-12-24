@@ -36,8 +36,8 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-control font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-3.5 text-sm",
+        "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        size === "sm" ? "h-control-sm px-4 text-[13px]" : "h-control px-5 text-sm",
         buttonVariants[variant],
         className,
       )}
@@ -61,7 +61,7 @@ export function Badge({ tone = "neutral", className, children }: { tone?: Tone; 
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-chip border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
         badgeTones[tone],
         className,
       )}
@@ -73,7 +73,7 @@ export function Badge({ tone = "neutral", className, children }: { tone?: Tone; 
 
 /* ---------- Panel ---------- */
 
-/** overflow-hidden clips children to the panel's inner radius (outer radius minus border), so flush content needs no radius of its own. */
+/** overflow-hidden clips flush children to the panel's inner radius (panel-inner = panel - 1px border), so they need no radius of their own. */
 export function Panel({ className, children }: { className?: string; children: ReactNode }) {
   return <section className={cn("overflow-hidden rounded-panel border border-line bg-panel", className)}>{children}</section>;
 }
@@ -157,7 +157,7 @@ export function MetricStrip({
 /* ---------- Form controls ---------- */
 
 const controlBase =
-  "h-9 w-full rounded-control border border-line bg-canvas px-3 text-sm text-fg placeholder:text-subtle transition-colors hover:border-line-strong focus-visible:border-accent focus-visible:outline-offset-0 disabled:opacity-50";
+  "h-control w-full rounded-control border border-line bg-canvas px-3.5 text-sm text-fg placeholder:text-subtle transition-colors hover:border-line-strong focus-visible:border-accent focus-visible:outline-offset-0 disabled:opacity-50";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(controlBase, className)} {...props} />;
@@ -165,7 +165,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(controlBase, "pr-8", className)} {...props}>
+    <select className={cn(controlBase, "pr-9", className)} {...props}>
       {children}
     </select>
   );
@@ -238,7 +238,7 @@ export function Tabs<T extends string>({
           aria-selected={tab.id === value}
           onClick={() => onChange(tab.id)}
           className={cn(
-            "-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
+            "-mb-px min-h-control border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
             tab.id === value ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg",
           )}
         >
@@ -305,7 +305,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Zatvori"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-control text-muted transition-colors hover:bg-raised hover:text-fg"
+            className="inline-flex h-control-sm w-control-sm items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-fg"
           >
             <X className="h-4 w-4" />
           </button>

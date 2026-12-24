@@ -1,10 +1,11 @@
 @import "tailwindcss";
+@import "./geometry.css";
 
 /*
   AutoPlace design tokens.
-  Radii are derived, not guessed: a child that touches its parent's edge gets
-  (parent radius - border width); a child inset by padding p gets
-  (parent radius - border - p), and never less than a small floor.
+  Radii and control heights live in lib/geometry.mjs (generated into app/geometry.css).
+  Nested radii are concentric: inner = outer - (border + padding).
+  Buttons, icon buttons, badges and progress bars are pills.
 */
 @theme {
   --color-canvas: #111416;
@@ -29,13 +30,6 @@
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
-  --radius-panel: 8px;
-  --radius-flush: 7px; /* panel 8px - 1px border */
-  --radius-control: 6px;
-  --radius-chip: 4px;
-  --radius-menu-item: 3px; /* menu 8px - 1px border - 4px padding */
-  --radius-modal: 10px;
-  --radius-modal-flush: 9px; /* modal 10px - 1px border */
 }
 
 :root {

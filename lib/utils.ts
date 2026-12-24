@@ -1,6 +1,16 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import type { CurrencyCode } from "@/data/types";
+
+// Teach tailwind-merge the geometry tokens from lib/geometry.mjs, so h-control-sm overrides h-control.
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      spacing: ["control", "control-sm"],
+      radius: ["panel", "panel-inner", "dropdown", "dropdown-inner", "modal", "modal-inner", "control"],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

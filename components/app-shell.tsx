@@ -58,8 +58,8 @@ function NavGroup({
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-control px-3 transition-colors",
-              small ? "py-1.5 text-[13px]" : "py-2.5 text-sm font-medium",
+              "flex items-center gap-3 rounded-full px-3.5 transition-colors",
+              small ? "min-h-control-sm text-[13px]" : "min-h-control text-sm font-medium",
               active ? "bg-raised text-fg" : "text-muted hover:bg-raised/60 hover:text-fg",
             )}
           >
@@ -141,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           type="button"
           aria-label="Zatvori meni"
           onClick={() => setDrawer(false)}
-          className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-control text-muted hover:bg-raised hover:text-fg"
+          className="absolute top-2.5 right-3 inline-flex h-control-sm w-control-sm items-center justify-center rounded-full text-muted hover:bg-raised hover:text-fg"
         >
           <X className="h-4 w-4" />
         </button>
@@ -154,22 +154,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             aria-label="Otvori meni"
             onClick={() => setDrawer(true)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-control border border-line text-muted hover:text-fg lg:hidden"
+            className="inline-flex h-control w-control shrink-0 items-center justify-center rounded-full border border-line text-muted hover:text-fg lg:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
 
           <div className="relative min-w-0 max-w-md flex-1">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-subtle" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-subtle" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Pretraži vozila, lokacije i zadatke"
               aria-label="Pretraga"
-              className="h-9 w-full rounded-control border border-line bg-canvas pr-3 pl-9 text-sm text-fg placeholder:text-subtle hover:border-line-strong focus-visible:border-accent focus-visible:outline-offset-0"
+              className="h-control w-full rounded-control border border-line bg-canvas pr-3.5 pl-10 text-sm text-fg placeholder:text-subtle hover:border-line-strong focus-visible:border-accent focus-visible:outline-offset-0"
             />
             {results.length > 0 && (
-              <div className="absolute top-11 right-0 left-0 z-50 rounded-panel border border-line-strong bg-panel p-1">
+              <div className="absolute top-[calc(var(--spacing-control)+6px)] right-0 left-0 z-50 rounded-dropdown border border-line-strong bg-panel p-1">
                 {results.map((item) => (
                   <button
                     key={item.key}
@@ -178,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setSearch("");
                       router.push(item.href);
                     }}
-                    className="flex w-full items-center justify-between gap-3 rounded-menu-item px-3 py-2 text-left hover:bg-raised"
+                    className="flex w-full items-center justify-between gap-3 min-h-control-sm rounded-dropdown-inner px-3 py-2 text-left hover:bg-raised"
                   >
                     <span className="truncate text-sm text-fg">{item.label}</span>
                     <span className="shrink-0 text-xs text-muted">{item.meta}</span>
@@ -188,7 +188,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          <span className="ml-auto hidden rounded-chip border border-warn/30 bg-warn/10 px-2 py-1 text-xs font-medium text-warn sm:inline">
+          <span className="ml-auto hidden rounded-full border border-warn/30 bg-warn/10 px-3 py-1 text-xs font-medium text-warn sm:inline">
             Demo podaci
           </span>
         </header>

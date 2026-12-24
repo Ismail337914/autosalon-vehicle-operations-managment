@@ -98,7 +98,7 @@ export default function TasksPage() {
                         value={t.status}
                         onChange={(e) => updateTaskStatus(t.id, e.target.value as TaskStatus)}
                         aria-label={`Status zadatka ${t.title}`}
-                        className="h-8 w-36 text-[13px]"
+                        className="h-control-sm w-36 text-[13px]"
                       >
                         {Object.entries(taskStatusLabels).map(([k, l]) => (
                           <option key={k} value={k}>

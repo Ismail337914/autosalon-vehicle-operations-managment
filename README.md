@@ -34,3 +34,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Geometrija (radijusi i visine kontrola)
+
+Ista metoda kao na stranicama Nexora i Elite Rent a Car. Svaki ugniježđeni par je upisan jednom u `lib/geometry.mjs` kao `[vanjski radijus, border, padding]`, a unutrašnji radijus se računa: `unutra = vani − (border + padding)`, a kad je razmak veći od radijusa, `unutra = razmak − vani`. `npm run geometry` iz toga pravi `app/geometry.css` (Tailwind tokeni `rounded-panel`, `rounded-dropdown-inner`, `h-control`…), a `prebuild` provjerava da je fajl ažuran i da su parovi koncentrični. Dugmad, ikone-dugmad, bedževi i trake napretka su pilule. Glavne kontrole su visoke 44 px, male 36 px.
