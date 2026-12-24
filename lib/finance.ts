@@ -1,16 +1,12 @@
 import type { CurrencyCode, Vehicle, VehicleStatus } from "@/data/types";
+import { EUR_TO_BAM as EUR_RATE, rateToBam } from "@/lib/import-assumptions";
 
 /** BAM is pegged to EUR by the currency board, so this rate is fixed by law. */
-export const EUR_TO_BAM = 1.95583;
+export const EUR_TO_BAM = EUR_RATE.value;
 
-/**
- * Converts to BAM. CHF has no fixed rate and none is entered yet, so it returns NaN
- * (formatters show "–") rather than inventing a number.
- */
+/** Converts to BAM. CHF uses the Central Bank middle rate from lib/import-assumptions.ts. */
 export function toBam(value: number, currency: CurrencyCode): number {
-  if (currency === "BAM") return value;
-  if (currency === "EUR") return value * EUR_TO_BAM;
-  return Number.NaN;
+  return value * rateToBam(currency);
 }
 
 /** Vehicles the business owns and has not sold yet. */
