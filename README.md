@@ -1,39 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AutoPlace
 
-## Getting Started
+Alat za auto-placeve i preprodavače u BiH: analiza uvoza vozila iz Njemačke, Austrije i Švicarske, trošak, zarada i praćenje vozila. Jedna aplikacija služi više firmi, a svaka vidi samo svoje podatke.
 
-First, run the development server:
+## Pokretanje
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # upiši Supabase URL i publishable ključ
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Bez `.env.local` aplikacija radi na demo podacima i ne traži prijavu.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Komanda | Šta radi |
+|---|---|
+| `npm run dev` | pokreće aplikaciju za rad |
+| `npm run build` | pravi verziju za objavu (isto radi Vercel) |
+| `npm run lint` | traži greške u kodu |
+| `npm run test:db` | pusti sve migracije na probnoj bazi u memoriji i provjeri da firme ne vide tuđe podatke |
+| `npm run geometry` | pravi `app/geometry.css` iz `lib/geometry.mjs` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Gdje je šta
 
-## Learn More
+```
+app/                  stranice: svaki folder je jedna adresa (app/vehicles → /vehicles)
+  login/              prijava i registracija
+  company/            nova firma ili ulazak s kodom, odmah poslije registracije
+  dashboard/ vehicles/ sales/ tasks/ transport/ locations/ reports/ team/ settings/
+  layout.tsx          okvir oko svih stranica (font, meni)
+  globals.css         boje i osnovni stil
+components/           dijelovi ekrana koji se ponavljaju
+  ui.tsx              osnovni elementi: dugme, polje, tabela, panel
+  app-shell.tsx       meni, pretraga i zaglavlje
+  company-members.tsx zaposleni, uloge i odobravanje
+data/
+  types.ts            oblik podataka u aplikaciji
+  mockData.ts         demo podaci
+lib/                  logika bez izgleda
+  finance.ts          ulaganje, zarada, ROI
+  import-assumptions.ts  stope i procjena uvoza
+  store.ts            demo stanje (dok stranice ne pređu na bazu)
+  labels.ts           bosanski nazivi statusa i uloga
+  sourcing/           izvori oglasa (OLX, kasnije službeni API)
+  supabase/           veza s bazom: klijenti, prijava, tipovi
+supabase/migrations/  historija baze: svaki fajl je jedna izmjena, redom
+scripts/              pomoćne skripte (geometrija, test baze)
+proxy.ts              prije svake stranice provjeri prijavu
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Kako teče jedan zahtjev
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. `proxy.ts` provjeri je li korisnik prijavljen. Ako nije, šalje ga na `/login`.
+2. `components/app-shell.tsx` pročita profil. Ko nema firmu ili čeka odobrenje ide na `/company`.
+3. Stranica traži podatke preko `lib/supabase/client.ts`.
+4. Baza (RLS) vraća samo redove njegove firme i samo ono što njegova uloga smije vidjeti. Ovo je prava zaštita, a prva dva koraka samo usmjeravaju korisnika.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Na demo podacima su još: početna, vozila, prodaja, zadaci, transport, lokacije i izvještaji. Prava baza: prijava, firma i tim.
 
-## Deploy on Vercel
+## Izmjena baze
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Novi fajl u `supabase/migrations`. Primijenjene fajlove ne mijenjaj, nego dodaj sljedeći.
+2. `npm run test:db`
+3. Primijeni na Supabase, pa ponovo generiši `lib/supabase/database.types.ts` (taj fajl se ne piše ručno).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Svaka nova tabela s podacima firme treba `company_id` i pravilo `company_isolation`. Ako ga zaboraviš, `test:db` pada.
+
+## Grane
+
+- `master`: produkcija.
+- `autoplace-ui`: novi rad. Svaki push pravi preview na Vercelu.
 
 ## Geometrija (radijusi i visine kontrola)
 

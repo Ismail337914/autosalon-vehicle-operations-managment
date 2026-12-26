@@ -1,0 +1,9 @@
+{
+  // Hide generated folders, so the Explorer shows only code that people write.
+  "files.exclude": {
+    "**/.next": true,
+    "**/node_modules": true,
+    "next-env.d.ts": true
+  },
+  "typescript.tsdk": "node_modules/typescript/lib"
+}
