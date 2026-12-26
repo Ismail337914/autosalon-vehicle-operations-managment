@@ -17,6 +17,7 @@ Bez `.env.local` aplikacija radi na demo podacima i ne traži prijavu.
 | `npm run dev` | pokreće aplikaciju za rad |
 | `npm run build` | pravi verziju za objavu (isto radi Vercel) |
 | `npm run lint` | traži greške u kodu |
+| `npm test` | provjeri računicu uvoza i čitanje brojeva |
 | `npm run test:db` | pusti sve migracije na probnoj bazi u memoriji i provjeri da firme ne vide tuđe podatke |
 | `npm run geometry` | pravi `app/geometry.css` iz `lib/geometry.mjs` |
 
@@ -36,9 +37,11 @@ components/           dijelovi ekrana koji se ponavljaju
 data/
   types.ts            oblik podataka u aplikaciji
   mockData.ts         demo podaci
+  demo-rates.ts       demo stope i kursevi (prava računica čita bazu)
 lib/                  logika bez izgleda
-  finance.ts          ulaganje, zarada, ROI
-  import-assumptions.ts  stope i procjena uvoza
+  import-cost.ts      računica uvoza: ukupan trošak, zarada, marža, ROI
+  parse-number.ts     čita brojeve kako ih kucamo: 12.000 i 12,5
+  finance.ts          ulaganje i zarada na demo stranicama
   store.ts            demo stanje (dok stranice ne pređu na bazu)
   labels.ts           bosanski nazivi statusa i uloga
   sourcing/           izvori oglasa (OLX, kasnije službeni API)
@@ -55,7 +58,17 @@ proxy.ts              prije svake stranice provjeri prijavu
 3. Stranica traži podatke preko `lib/supabase/client.ts`.
 4. Baza (RLS) vraća samo redove njegove firme i samo ono što njegova uloga smije vidjeti. Ovo je prava zaštita, a prva dva koraka samo usmjeravaju korisnika.
 
-Na demo podacima su još: početna, vozila, prodaja, zadaci, transport, lokacije i izvještaji. Prava baza: prijava, firma i tim.
+Na demo podacima su još: početna, vozila, prodaja, zadaci, transport, lokacije i izvještaji. Prava baza: prijava, firma, tim i računica uvoza u postavkama.
+
+## Računica uvoza
+
+Sve računa jedna funkcija, `calculateImport` u `lib/import-cost.ts`. Ona nema svoje stope:
+
+- Stope su u `import_cost_rules`, kursevi u `exchange_rates`. Pravilo firme zamjenjuje zajednička pravila iste kategorije.
+- Kad nešto fali, ukupno i zarada su prazni, a `missing` kaže šta treba unijeti. Nula važi samo ako je neko upiše.
+- Firma u sistemu PDV-a odbija uvozni PDV, a prihod joj je prodajna cijena bez PDV-a. Ostalima je uvozni PDV trošak.
+- Marža = zarada / prihod. ROI = zarada / ukupan trošak.
+- Svaka stavka je „provjereno“ ili „procjena“. Provjerena stopa na procijenjenu cijenu je i dalje procjena.
 
 ## Izmjena baze
 

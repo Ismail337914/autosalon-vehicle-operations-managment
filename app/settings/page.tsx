@@ -1,134 +1,141 @@
 "use client";
 
-import { useState } from "react";
-import { Badge, DetailList, Field, Input, PageHeader, Panel, PanelBody, PanelHeader, Select } from "@/components/ui";
-import type { CurrencyCode } from "@/data/types";
-import {
-  CHF_TO_BAM,
-  CUSTOMS_WITH_ORIGIN_PROOF,
-  EUR_TO_BAM,
-  IMPORT_VAT,
-  estimateImportCost,
-  type Assumption,
-} from "@/lib/import-assumptions";
+import { useEffect, useState } from "react";
+import { ImportCalculator } from "@/components/import-calculator";
+import { Badge, DetailList, EmptyState, Field, PageHeader, Panel, PanelBody, PanelHeader, Select } from "@/components/ui";
+import { findRate, type CostRule } from "@/lib/import-cost";
+import { createClient } from "@/lib/supabase/client";
+import { errorText } from "@/lib/supabase/errors";
+import { loadImportRates, type ImportRates } from "@/lib/supabase/import-rates";
+import { useSession } from "@/lib/supabase/use-session";
 import { formatDate, formatMoney, formatNumber, formatPercent } from "@/lib/utils";
 
-function Checked({ a }: { a: Assumption }) {
-  return a.verified ? <Badge tone="ok">Provjereno</Badge> : <Badge tone="warn">Neprovjereno</Badge>;
+const percentOf = {
+  percent_of_purchase_price: "kupovne cijene",
+  percent_of_customs_value: "carinske vrijednosti",
+  percent_of_vat_base: "osnovice za PDV",
+};
+
+function ruleValue(r: CostRule) {
+  if (r.calc_method === "fixed") return formatMoney(r.value, (r.currency ?? "BAM") as "BAM" | "EUR" | "CHF", 2);
+  return `${formatPercent(r.value, Number.isInteger(r.value) ? 0 : 2)} ${percentOf[r.calc_method]}`;
 }
 
 export default function SettingsPage() {
-  const [price, setPrice] = useState("12000");
-  const [transport, setTransport] = useState("900");
-  const [currency, setCurrency] = useState<CurrencyCode>("EUR");
-  const [origin, setOrigin] = useState("yes");
-  const [tariff, setTariff] = useState("");
+  const session = useSession();
+  const [rates, setRates] = useState<ImportRates | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const estimate = estimateImportCost({
-    purchasePrice: Number(price) || 0,
-    currency,
-    transportToBorder: Number(transport) || 0,
-    hasOriginProof: origin === "yes",
-    customsRateWithoutProof: tariff === "" ? undefined : Number(tariff) / 100,
-  });
+  const demo = session.state === "demo";
+  const role = session.state === "signed_in" && session.active ? session.role : null;
+  // Same roles as the database rule cost_rules_select: anyone else would get an empty list of rates.
+  const canCalculate = demo || role === "owner" || role === "manager" || role === "finance";
+  const canEditVat = demo || role === "owner";
+
+  useEffect(() => {
+    if (!canCalculate) return;
+    let cancelled = false;
+    loadImportRates().then((result) => {
+      if (cancelled) return;
+      if ("error" in result) setError(result.error);
+      else setRates(result.data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canCalculate]);
+
+  async function changeVat(value: string) {
+    if (!rates || session.state === "loading" || session.state === "signed_out") return;
+    const isVatRegistered = value === "" ? null : value === "yes";
+    setError("");
+    if (session.state === "signed_in") {
+      if (!session.companyId) return;
+      setSaving(true);
+      const { data, error } = await createClient()
+        .from("companies")
+        .update({ is_vat_registered: isVatRegistered })
+        .eq("id", session.companyId)
+        .select("id");
+      setSaving(false);
+      if (error) return setError(errorText(error));
+      if (data.length === 0) return setError("Nemaš dozvolu za ovu izmjenu.");
+    }
+    setRates({ ...rates, isVatRegistered });
+  }
+
+  const vatAnswer = rates?.isVatRegistered === true ? "yes" : rates?.isVatRegistered === false ? "no" : "";
+  const chf = rates && findRate(rates.rates, "CHF", rates.date);
+  const eur = rates && findRate(rates.rates, "EUR", rates.date);
+  const activeRules = rates?.rules.filter((r) => r.effective_from <= rates.date && (!r.effective_to || r.effective_to >= rates.date)) ?? [];
 
   return (
     <>
-      <PageHeader title="Postavke" description="Kursevi i stope za procjenu uvoza. Uređivanje dolazi s povezivanjem baze." />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <PageHeader
+        title="Postavke"
+        description={demo ? "Demo stope i kursevi, jer baza nije povezana." : "PDV status firme, kursevi i stope za računicu uvoza."}
+      />
+      {error && (
+        <p role="alert" className="mb-4 text-[13px] text-danger">
+          {error}
+        </p>
+      )}
+      {!canCalculate && session.state !== "loading" ? (
         <Panel>
-          <PanelHeader title="Valute" />
-          <PanelBody>
-            <DetailList
-              items={[
-                { label: "Glavna valuta", value: "KM (BAM)" },
-                { label: "EUR u KM", value: <>{formatNumber(EUR_TO_BAM.value, 5)} <Badge tone="ok">Fiksni kurs</Badge></> },
-                {
-                  label: "CHF u KM",
-                  value: (
-                    <>
-                      {formatNumber(CHF_TO_BAM.value, 6)} <Checked a={CHF_TO_BAM} />
-                    </>
-                  ),
-                },
-              ]}
-            />
-            <p className="mt-3 text-xs text-muted">
-              CHF: {CHF_TO_BAM.source}, {formatDate(CHF_TO_BAM.validFrom)}. Kurs se mijenja, pa ga osvježi prije kupovine.
-            </p>
-          </PanelBody>
+          <EmptyState title="Nemaš pristup stopama" text="Računicu uvoza vide vlasnik, menadžer i finansije." />
         </Panel>
-        <Panel>
-          <PanelHeader title="Uvoz iz DE, AT i CH" />
-          <PanelBody>
-            <DetailList
-              items={[
-                { label: "PDV", value: <>{formatPercent(IMPORT_VAT.value * 100, 0)} <Checked a={IMPORT_VAT} /></> },
-                {
-                  label: "Carina uz EUR.1 ili izjavu o porijeklu",
-                  value: <>{formatPercent(CUSTOMS_WITH_ORIGIN_PROOF.value * 100, 0)} <Checked a={CUSTOMS_WITH_ORIGIN_PROOF} /></>,
-                },
-                { label: "Carina bez dokaza o porijeklu", value: <Badge tone="warn">Po tarifnoj oznaci</Badge> },
-              ]}
-            />
-            <p className="mt-3 text-xs text-muted">
-              PDV se računa na carinsku vrijednost (cijena + transport do granice) plus carinu. Stope su neprovjerene dok ih ne potvrdi
-              UIO ili špediter.
-            </p>
-          </PanelBody>
-        </Panel>
-        <Panel className="lg:col-span-2">
-          <PanelHeader title="Procjena uvoza" description="Brza računica za jedno vozilo, ne zamjenjuje obračun špeditera." />
-          <PanelBody className="grid gap-4 md:grid-cols-2">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Cijena vozila">
-                <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
-              </Field>
-              <Field label="Valuta">
-                <Select value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)}>
-                  <option value="EUR">EUR</option>
-                  <option value="CHF">CHF</option>
-                  <option value="BAM">KM</option>
+      ) : !rates ? (
+        !error && <p className="text-sm text-muted">Učitavanje…</p>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel>
+            <PanelHeader title="Firma i valute" />
+            <PanelBody className="grid gap-4">
+              <Field
+                label="Je li firma u sistemu PDV-a?"
+                hint={canEditVat ? "Od ovoga zavisi da li je uvozni PDV trošak." : "Mijenja samo vlasnik."}
+              >
+                <Select value={vatAnswer} onChange={(e) => changeVat(e.target.value)} disabled={!canEditVat || saving}>
+                  <option value="">Nije odgovoreno</option>
+                  <option value="yes">Da, odbija uvozni PDV</option>
+                  <option value="no">Ne, uvozni PDV je trošak</option>
                 </Select>
               </Field>
-              <Field label="Transport do granice">
-                <Input inputMode="decimal" value={transport} onChange={(e) => setTransport(e.target.value)} />
-              </Field>
-              <Field label="Dokaz o porijeklu">
-                <Select value={origin} onChange={(e) => setOrigin(e.target.value)}>
-                  <option value="yes">Ima (EUR.1 ili izjava)</option>
-                  <option value="no">Nema</option>
-                </Select>
-              </Field>
-              {origin === "no" && (
-                <Field label="Stopa carine (%)" hint="Po tarifnoj oznaci, obično 5–15 %">
-                  <Input inputMode="decimal" value={tariff} onChange={(e) => setTariff(e.target.value)} />
-                </Field>
-              )}
-            </div>
-            <div>
               <DetailList
                 items={[
-                  { label: "Carinska vrijednost", value: formatMoney(estimate.customsValueBam, "BAM", 2) },
-                  { label: "Carina", value: estimate.customsBam === null ? "–" : formatMoney(estimate.customsBam, "BAM", 2) },
-                  { label: "PDV", value: estimate.vatBam === null ? "–" : formatMoney(estimate.vatBam, "BAM", 2) },
+                  { label: "EUR u KM", value: eur ? formatNumber(eur.rate, 5) : <Badge tone="warn">Nema kursa</Badge> },
                   {
-                    label: "Ukupno na granici",
-                    value: <strong>{estimate.totalBam === null ? "–" : formatMoney(estimate.totalBam, "BAM", 2)}</strong>,
+                    label: chf ? `CHF u KM, ${formatDate(chf.effective_date)}` : "CHF u KM",
+                    value: chf ? formatNumber(chf.rate, 6) : <Badge tone="warn">Nema kursa</Badge>,
                   },
                 ]}
               />
-              {estimate.warnings.length > 0 && (
-                <ul className="mt-3 grid gap-1 text-xs text-warn">
-                  {estimate.warnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
+            </PanelBody>
+          </Panel>
+          <Panel>
+            <PanelHeader title="Pravila za uvoz" description="Pravilo firme ima prednost nad zajedničkim." />
+            <PanelBody>
+              {activeRules.length === 0 ? (
+                <p className="text-sm text-muted">Nema važećih pravila.</p>
+              ) : (
+                <DetailList
+                  items={activeRules.map((r) => ({
+                    label: `${r.name}${r.origin_country ? ` (${r.origin_country})` : ""}, od ${formatDate(r.effective_from)}`,
+                    value: (
+                      <>
+                        {ruleValue(r)} <Badge>{r.company_id ? "Firma" : "Zajedničko"}</Badge>{" "}
+                        <Badge tone={r.is_verified ? "ok" : "warn"}>{r.is_verified ? "Provjereno" : "Neprovjereno"}</Badge>
+                      </>
+                    ),
+                  }))}
+                />
               )}
-            </div>
-          </PanelBody>
-        </Panel>
-      </div>
+            </PanelBody>
+          </Panel>
+          <ImportCalculator rates={rates} />
+        </div>
+      )}
     </>
   );
 }

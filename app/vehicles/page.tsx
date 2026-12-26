@@ -21,6 +21,7 @@ import {
 import type { CurrencyCode, FuelType, Transmission, VehicleStatus } from "@/data/types";
 import { costsAreEstimates, expectedProfitBam } from "@/lib/finance";
 import { fuelLabels, transmissionLabels, vehicleStatusLabels, vehicleStatusTone } from "@/lib/labels";
+import { parseNumber } from "@/lib/parse-number";
 import { useAppStore } from "@/lib/store";
 import { formatKm, formatMoney } from "@/lib/utils";
 
@@ -47,15 +48,15 @@ function AddVehicleModal({ onClose }: { onClose: () => void }) {
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const submit = () => {
-    const year = Number(form.year);
-    const mileageKm = Number(form.mileageKm);
-    const purchasePrice = Number(form.purchasePrice);
-    const estimatedResalePrice = Number(form.estimatedResalePrice);
+    const year = parseNumber(form.year);
+    const mileageKm = parseNumber(form.mileageKm);
+    const purchasePrice = parseNumber(form.purchasePrice);
+    const estimatedResalePrice = parseNumber(form.estimatedResalePrice);
     if (!form.brand.trim() || !form.model.trim()) return setError("Unesite marku i model.");
-    if (!Number.isInteger(year) || year < 1990 || year > new Date().getFullYear() + 1) return setError("Godište nije ispravno.");
-    if (!(mileageKm >= 0) || form.mileageKm === "") return setError("Unesite kilometražu.");
-    if (!(purchasePrice > 0)) return setError("Unesite nabavnu cijenu veću od nule.");
-    if (!(estimatedResalePrice > 0)) return setError("Unesite procijenjenu cijenu preprodaje u KM.");
+    if (year === null || !Number.isInteger(year) || year < 1990 || year > new Date().getFullYear() + 1) return setError("Godište nije ispravno.");
+    if (mileageKm === null || !Number.isInteger(mileageKm)) return setError("Unesite kilometražu, npr. 125.000.");
+    if (!purchasePrice) return setError("Unesite nabavnu cijenu, npr. 12.000 ili 12.000,50.");
+    if (!estimatedResalePrice) return setError("Unesite cijenu prodaje u KM, npr. 35.000.");
     if (form.vin.trim() && form.vin.trim().length !== 17) return setError("VIN mora imati 17 znakova.");
     addVehicle({
       brand: form.brand.trim(),

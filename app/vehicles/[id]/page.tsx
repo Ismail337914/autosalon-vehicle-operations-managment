@@ -40,6 +40,7 @@ import {
   vehicleStatusLabels,
   vehicleStatusTone,
 } from "@/lib/labels";
+import { parseNumber } from "@/lib/parse-number";
 import { useAppStore } from "@/lib/store";
 import { formatDate, formatDateTime, formatKm, formatMoney, formatPercent } from "@/lib/utils";
 
@@ -124,16 +125,17 @@ export default function VehicleDetailPage() {
     if (!statusModal) return;
     let price: number | undefined;
     if (statusModal === "sold") {
-      price = Number(salePrice);
-      if (!(price > 0)) return setError("Unesite stvarnu prodajnu cijenu.");
+      // 0, empty (null) and unclear text (NaN) are all refused.
+      price = parseNumber(salePrice) || undefined;
+      if (!price) return setError("Unesite stvarnu prodajnu cijenu, npr. 35.000.");
     }
     if (changeVehicleStatus(vehicle.id, statusModal, { salePrice: price, note: note.trim() || undefined })) closeModals();
   };
 
   const confirmReserve = () => {
-    const dep = Number(deposit || 0);
+    const dep = parseNumber(deposit) ?? 0;
     if (!customer.trim()) return setError("Unesite ime kupca.");
-    if (!(dep >= 0) || dep > vehicle.estimatedResalePrice) return setError("Depozit nije ispravan.");
+    if (!(dep >= 0) || dep > vehicle.estimatedResalePrice) return setError("Depozit nije ispravan. Primjer: 1.000 ili 1.000,50.");
     if (!salesperson) return setError("Odaberite prodavača.");
     reserveVehicle(vehicle.id, { customerName: customer.trim(), deposit: dep, salespersonId: salesperson });
     setCustomer("");

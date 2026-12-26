@@ -4,6 +4,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { calculateImport } from "../lib/import-cost.ts";
 
 const dir = fileURLToPath(new URL("../supabase/migrations/", import.meta.url));
 const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
@@ -155,6 +156,19 @@ check("nobody can change a shared rule", (await as(db, boris, "update public.imp
 await rejects("nobody can add a shared rule", as(db, boris, "insert into public.import_cost_rules (company_id, name, category, calc_method, value, effective_from) values (null, 'x', 'vat', 'percent_of_vat_base', 1, '2026-12-26')"), RLS);
 await rejects("nobody can add an exchange rate", as(db, boris, "insert into public.exchange_rates (base, quote, rate, effective_date, source) values ('CHF', 'BAM', 1, '2026-12-27', 'x')"), RLS);
 check("nobody can change an exchange rate", (await as(db, boris, "update public.exchange_rates set rate = 1")).affectedRows === 0);
+
+// The import calculation on real rows: shared VAT and customs, plus Boris's own transport rule (900 EUR).
+const numbers = (rows, key) => rows.map((r) => ({ ...r, [key]: Number(r[key]) }));
+const dbRules = (await as(db, boris, "select *, effective_from::text, effective_to::text from public.import_cost_rules")).rows;
+const dbRates = (await as(db, boris, "select *, effective_date::text from public.exchange_rates")).rows;
+const none = { amount: 0, currency: "BAM" };
+const calc = calculateImport({
+  date: "2026-12-26", originCountry: "DE", hasOriginProof: true, isVatRegistered: false,
+  purchasePrice: { amount: 12000, currency: "EUR" }, salePrice: { amount: 35000, currency: "BAM" },
+  costs: { paperwork: none, homologation: none, repair: none },
+  rules: numbers(dbRules, "value"), rates: numbers(dbRates, "rate"),
+});
+check("import calculation works with rules and rates from the database", calc.totalCostBam === 29519.35 && calc.profitBam === 5480.65, JSON.stringify(calc.missing));
 
 // ----- 6. Status history and deletes -----
 await as(db, ana, "update public.vehicles set status = 'purchase_approved' where id = $1", [a.v]);

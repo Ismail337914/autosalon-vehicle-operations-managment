@@ -1,12 +1,13 @@
 import type { CurrencyCode, Vehicle, VehicleStatus } from "@/data/types";
-import { EUR_TO_BAM as EUR_RATE, rateToBam } from "@/lib/import-assumptions";
+import { demoRateToBam } from "@/data/demo-rates";
 
-/** BAM is pegged to EUR by the currency board, so this rate is fixed by law. */
-export const EUR_TO_BAM = EUR_RATE.value;
+// Math for the demo pages (stock, sales, reports). The import calculation is in lib/import-cost.ts.
 
-/** Converts to BAM. CHF uses the Central Bank middle rate from lib/import-assumptions.ts. */
+export const EUR_TO_BAM = demoRateToBam("EUR");
+
+/** Converts to BAM with the demo rates. */
 export function toBam(value: number, currency: CurrencyCode): number {
-  return value * rateToBam(currency);
+  return value * demoRateToBam(currency);
 }
 
 /** Vehicles the business owns and has not sold yet. */

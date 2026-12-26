@@ -1,5 +1,5 @@
 import type { CurrencyCode } from "@/data/types";
-import type { SourceCountry } from "@/lib/import-assumptions";
+import type { SourceCountry } from "@/lib/import-cost";
 
 /** What the buyer is looking for. */
 export type SearchCriteria = {
