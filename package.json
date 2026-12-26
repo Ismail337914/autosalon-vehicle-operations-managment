@@ -1,5 +1,5 @@
 {
-  "name": "autosalon-demo",
+  "name": "autoplace",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -8,9 +8,12 @@
     "prebuild": "node scripts/geometry.mjs --check",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:db": "node scripts/db-test.mjs"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/ibm-plex-sans": "^6.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "clsx": "^2.1.1",
@@ -23,6 +26,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

@@ -17,6 +17,7 @@ export type Database = {
       activity_log: {
         Row: {
           actor_id: string | null
+          company_id: string
           created_at: string
           detail: string
           id: string
@@ -26,6 +27,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actor_id?: string | null
+          company_id?: string
           created_at?: string
           detail: string
           id?: string
@@ -34,6 +36,7 @@ export type Database = {
         }
         Update: {
           actor_id?: string | null
+          company_id?: string
           created_at?: string
           detail?: string
           id?: string
@@ -49,16 +52,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "activity_log_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "activity_log_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
       ai_analyses: {
         Row: {
+          company_id: string
           created_at: string
           created_by: string | null
           id: string
@@ -72,6 +83,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string
           created_at?: string
           created_by?: string | null
           id?: string
@@ -84,6 +96,7 @@ export type Database = {
           vehicle_id?: string | null
         }
         Update: {
+          company_id?: string
           created_at?: string
           created_by?: string | null
           id?: string
@@ -97,6 +110,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "ai_analyses_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "ai_analyses_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -105,22 +125,23 @@ export type Database = {
           },
           {
             foreignKeyName: "ai_analyses_listing_id_fkey"
-            columns: ["listing_id"]
+            columns: ["company_id", "listing_id"]
             isOneToOne: false
             referencedRelation: "listings"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
           {
             foreignKeyName: "ai_analyses_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
       business_settings: {
         Row: {
+          company_id: string
           description: string | null
           key: string
           updated_at: string
@@ -129,6 +150,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string
           description?: string | null
           key: string
           updated_at?: string
@@ -136,6 +158,7 @@ export type Database = {
           value: NonNullable<Json>
         }
         Update: {
+          company_id?: string
           description?: string | null
           key?: string
           updated_at?: string
@@ -143,6 +166,13 @@ export type Database = {
           value?: NonNullable<Json>
         }
         Relationships: [
+          {
+            foreignKeyName: "business_settings_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "business_settings_updated_by_fkey"
             columns: ["updated_by"]
@@ -152,9 +182,38 @@ export type Database = {
           },
         ]
       }
+      companies: {
+        Row: {
+          created_at: string
+          id: string
+          is_vat_registered: boolean | null
+          join_code: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_vat_registered?: boolean | null
+          join_code?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_vat_registered?: boolean | null
+          join_code?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       comparisons: {
         Row: {
           ai_result: Json | null
+          company_id: string
           created_at: string
           created_by: string | null
           id: string
@@ -164,6 +223,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           ai_result?: Json | null
+          company_id?: string
           created_at?: string
           created_by?: string | null
           id?: string
@@ -172,6 +232,7 @@ export type Database = {
         }
         Update: {
           ai_result?: Json | null
+          company_id?: string
           created_at?: string
           created_by?: string | null
           id?: string
@@ -179,6 +240,13 @@ export type Database = {
           name?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "comparisons_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "comparisons_created_by_fkey"
             columns: ["created_by"]
@@ -193,6 +261,7 @@ export type Database = {
           assumptions: NonNullable<Json>
           break_even_price: number | null
           breakdown: NonNullable<Json>
+          company_id: string
           created_at: string
           created_by: string | null
           currency: string
@@ -201,6 +270,7 @@ export type Database = {
           id: string
           inputs: NonNullable<Json>
           listing_id: string | null
+          margin_percent: number | null
           net_profit: number | null
           roi_percent: number | null
           total_investment: number | null
@@ -211,6 +281,7 @@ export type Database = {
           assumptions?: NonNullable<Json>
           break_even_price?: number | null
           breakdown?: NonNullable<Json>
+          company_id?: string
           created_at?: string
           created_by?: string | null
           currency: string
@@ -219,6 +290,7 @@ export type Database = {
           id?: string
           inputs?: NonNullable<Json>
           listing_id?: string | null
+          margin_percent?: never
           net_profit?: number | null
           roi_percent?: number | null
           total_investment?: number | null
@@ -228,6 +300,7 @@ export type Database = {
           assumptions?: NonNullable<Json>
           break_even_price?: number | null
           breakdown?: NonNullable<Json>
+          company_id?: string
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -236,12 +309,20 @@ export type Database = {
           id?: string
           inputs?: NonNullable<Json>
           listing_id?: string | null
+          margin_percent?: never
           net_profit?: number | null
           roi_percent?: number | null
           total_investment?: number | null
           vehicle_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "cost_estimates_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cost_estimates_created_by_fkey"
             columns: ["created_by"]
@@ -251,17 +332,17 @@ export type Database = {
           },
           {
             foreignKeyName: "cost_estimates_listing_id_fkey"
-            columns: ["listing_id"]
+            columns: ["company_id", "listing_id"]
             isOneToOne: false
             referencedRelation: "listings"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
           {
             foreignKeyName: "cost_estimates_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
@@ -314,6 +395,7 @@ export type Database = {
         Row: {
           calc_method: Database["public"]["Enums"]["cost_calc_method"]
           category: Database["public"]["Enums"]["expense_category"]
+          company_id: string | null
           created_at: string
           created_by: string | null
           currency: string | null
@@ -322,7 +404,8 @@ export type Database = {
           id: string
           is_verified: boolean
           name: string
-          origin_country: string
+          origin_country: string | null
+          requires_origin_proof: boolean | null
           source_note: string | null
           value: number
         }
@@ -330,6 +413,7 @@ export type Database = {
         Insert: {
           calc_method: Database["public"]["Enums"]["cost_calc_method"]
           category: Database["public"]["Enums"]["expense_category"]
+          company_id?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string | null
@@ -338,13 +422,15 @@ export type Database = {
           id?: string
           is_verified?: boolean
           name: string
-          origin_country: string
+          origin_country?: string | null
+          requires_origin_proof?: boolean | null
           source_note?: string | null
           value: number
         }
         Update: {
           calc_method?: Database["public"]["Enums"]["cost_calc_method"]
           category?: Database["public"]["Enums"]["expense_category"]
+          company_id?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string | null
@@ -353,11 +439,19 @@ export type Database = {
           id?: string
           is_verified?: boolean
           name?: string
-          origin_country?: string
+          origin_country?: string | null
+          requires_origin_proof?: boolean | null
           source_note?: string | null
           value?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "import_cost_rules_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "import_cost_rules_created_by_fkey"
             columns: ["created_by"]
@@ -372,6 +466,7 @@ export type Database = {
           advertised_price: number | null
           body_type: string | null
           brand: string | null
+          company_id: string
           country: string | null
           created_at: string
           created_by: string | null
@@ -379,6 +474,7 @@ export type Database = {
           description: string | null
           engine_displacement_cc: number | null
           equipment: NonNullable<Json>
+          euro_class: number | null
           exterior_color: string | null
           external_id: string | null
           fuel_type: string | null
@@ -409,6 +505,7 @@ export type Database = {
           advertised_price?: number | null
           body_type?: string | null
           brand?: string | null
+          company_id?: string
           country?: string | null
           created_at?: string
           created_by?: string | null
@@ -416,6 +513,7 @@ export type Database = {
           description?: string | null
           engine_displacement_cc?: number | null
           equipment?: NonNullable<Json>
+          euro_class?: number | null
           exterior_color?: string | null
           external_id?: string | null
           fuel_type?: string | null
@@ -445,6 +543,7 @@ export type Database = {
           advertised_price?: number | null
           body_type?: string | null
           brand?: string | null
+          company_id?: string
           country?: string | null
           created_at?: string
           created_by?: string | null
@@ -452,6 +551,7 @@ export type Database = {
           description?: string | null
           engine_displacement_cc?: number | null
           equipment?: NonNullable<Json>
+          euro_class?: number | null
           exterior_color?: string | null
           external_id?: string | null
           fuel_type?: string | null
@@ -478,6 +578,13 @@ export type Database = {
           year?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "listings_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "listings_created_by_fkey"
             columns: ["created_by"]
@@ -538,6 +645,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          company_id: string | null
           created_at: string
           full_name: string
           id: string
@@ -547,6 +655,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string | null
           created_at?: string
           full_name?: string
           id: string
@@ -555,6 +664,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["app_role"]
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           full_name?: string
           id?: string
@@ -562,10 +672,19 @@ export type Database = {
           locale?: string
           role?: Database["public"]["Enums"]["app_role"]
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       repairs: {
         Row: {
+          company_id: string
           completed_on: string | null
           created_at: string
           description: string
@@ -579,6 +698,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string
           completed_on?: string | null
           created_at?: string
           description: string
@@ -591,6 +711,7 @@ export type Database = {
           vendor?: string | null
         }
         Update: {
+          company_id?: string
           completed_on?: string | null
           created_at?: string
           description?: string
@@ -604,23 +725,31 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "repairs_expense_id_fkey"
-            columns: ["expense_id"]
+            foreignKeyName: "repairs_company_id_fkey"
+            columns: ["company_id"]
             isOneToOne: false
-            referencedRelation: "vehicle_expenses"
+            referencedRelation: "companies"
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "repairs_expense_id_fkey"
+            columns: ["company_id", "expense_id"]
+            isOneToOne: false
+            referencedRelation: "vehicle_expenses"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
             foreignKeyName: "repairs_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
       saved_searches: {
         Row: {
+          company_id: string
           created_at: string
           created_by: string | null
           criteria: NonNullable<Json>
@@ -630,6 +759,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string
           created_at?: string
           created_by?: string | null
           criteria?: NonNullable<Json>
@@ -638,6 +768,7 @@ export type Database = {
           name: string
         }
         Update: {
+          company_id?: string
           created_at?: string
           created_by?: string | null
           criteria?: NonNullable<Json>
@@ -646,6 +777,13 @@ export type Database = {
           name?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "saved_searches_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "saved_searches_created_by_fkey"
             columns: ["created_by"]
@@ -709,6 +847,7 @@ export type Database = {
       tasks: {
         Row: {
           assignee_id: string | null
+          company_id: string
           created_at: string
           created_by: string | null
           due_date: string | null
@@ -722,6 +861,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assignee_id?: string | null
+          company_id?: string
           created_at?: string
           created_by?: string | null
           due_date?: string | null
@@ -734,6 +874,7 @@ export type Database = {
         }
         Update: {
           assignee_id?: string | null
+          company_id?: string
           created_at?: string
           created_by?: string | null
           due_date?: string | null
@@ -747,9 +888,16 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "tasks_assignee_id_fkey"
-            columns: ["assignee_id"]
+            columns: ["company_id", "assignee_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "tasks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
             referencedColumns: ["id"]
           },
           {
@@ -761,10 +909,10 @@ export type Database = {
           },
           {
             foreignKeyName: "tasks_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
@@ -773,6 +921,7 @@ export type Database = {
           actual_arrival: string | null
           assigned_to: string | null
           company: string | null
+          company_id: string
           created_at: string
           destination: string | null
           estimated_arrival: string | null
@@ -789,6 +938,7 @@ export type Database = {
           actual_arrival?: string | null
           assigned_to?: string | null
           company?: string | null
+          company_id?: string
           created_at?: string
           destination?: string | null
           estimated_arrival?: string | null
@@ -804,6 +954,7 @@ export type Database = {
           actual_arrival?: string | null
           assigned_to?: string | null
           company?: string | null
+          company_id?: string
           created_at?: string
           destination?: string | null
           estimated_arrival?: string | null
@@ -818,29 +969,37 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "transports_assigned_to_fkey"
-            columns: ["assigned_to"]
+            columns: ["company_id", "assigned_to"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "transports_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "transports_expense_id_fkey"
-            columns: ["expense_id"]
+            columns: ["company_id", "expense_id"]
             isOneToOne: false
             referencedRelation: "vehicle_expenses"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
           {
             foreignKeyName: "transports_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
       vehicle_documents: {
         Row: {
+          company_id: string
           created_at: string
           doc_type: string
           id: string
@@ -852,6 +1011,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string
           created_at?: string
           doc_type: string
           id?: string
@@ -862,6 +1022,7 @@ export type Database = {
           vehicle_id: string
         }
         Update: {
+          company_id?: string
           created_at?: string
           doc_type?: string
           id?: string
@@ -873,6 +1034,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "vehicle_documents_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "vehicle_documents_uploaded_by_fkey"
             columns: ["uploaded_by"]
             isOneToOne: false
@@ -881,10 +1049,10 @@ export type Database = {
           },
           {
             foreignKeyName: "vehicle_documents_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
@@ -892,6 +1060,7 @@ export type Database = {
         Row: {
           amount: number
           category: Database["public"]["Enums"]["expense_category"]
+          company_id: string
           created_at: string
           created_by: string | null
           currency: string
@@ -905,6 +1074,7 @@ export type Database = {
         Insert: {
           amount: number
           category: Database["public"]["Enums"]["expense_category"]
+          company_id?: string
           created_at?: string
           created_by?: string | null
           currency: string
@@ -917,6 +1087,7 @@ export type Database = {
         Update: {
           amount?: number
           category?: Database["public"]["Enums"]["expense_category"]
+          company_id?: string
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -928,6 +1099,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "vehicle_expenses_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "vehicle_expenses_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -936,16 +1114,17 @@ export type Database = {
           },
           {
             foreignKeyName: "vehicle_expenses_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
       vehicle_finance: {
         Row: {
           actual_sale_price: number | null
+          company_id: string
           estimated_resale_currency: string | null
           estimated_resale_price: number | null
           purchase_currency: string | null
@@ -958,6 +1137,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actual_sale_price?: number | null
+          company_id?: string
           estimated_resale_currency?: string | null
           estimated_resale_price?: number | null
           purchase_currency?: string | null
@@ -969,6 +1149,7 @@ export type Database = {
         }
         Update: {
           actual_sale_price?: number | null
+          company_id?: string
           estimated_resale_currency?: string | null
           estimated_resale_price?: number | null
           purchase_currency?: string | null
@@ -980,17 +1161,25 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "vehicle_finance_vehicle_id_fkey"
-            columns: ["vehicle_id"]
-            isOneToOne: true
-            referencedRelation: "vehicles"
+            foreignKeyName: "vehicle_finance_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_finance_vehicle_id_fkey"
+            columns: ["company_id", "vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
       vehicle_images: {
         Row: {
           caption: string | null
+          company_id: string
           created_at: string
           id: string
           sort_order: number
@@ -1000,6 +1189,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           caption?: string | null
+          company_id?: string
           created_at?: string
           id?: string
           sort_order?: number
@@ -1008,6 +1198,7 @@ export type Database = {
         }
         Update: {
           caption?: string | null
+          company_id?: string
           created_at?: string
           id?: string
           sort_order?: number
@@ -1016,11 +1207,18 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "vehicle_images_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "vehicle_images_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
@@ -1028,6 +1226,7 @@ export type Database = {
         Row: {
           changed_at: string
           changed_by: string | null
+          company_id: string
           from_status: Database["public"]["Enums"]["vehicle_status"] | null
           id: string
           note: string | null
@@ -1038,6 +1237,7 @@ export type Database = {
         Insert: {
           changed_at?: string
           changed_by?: string | null
+          company_id?: string
           from_status?: Database["public"]["Enums"]["vehicle_status"] | null
           id?: string
           note?: string | null
@@ -1047,6 +1247,7 @@ export type Database = {
         Update: {
           changed_at?: string
           changed_by?: string | null
+          company_id?: string
           from_status?: Database["public"]["Enums"]["vehicle_status"] | null
           id?: string
           note?: string | null
@@ -1062,11 +1263,18 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "vehicle_status_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "vehicle_status_history_vehicle_id_fkey"
-            columns: ["vehicle_id"]
+            columns: ["company_id", "vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
@@ -1077,10 +1285,12 @@ export type Database = {
           assigned_to: string | null
           body_type: string | null
           brand: string
+          company_id: string
           country_of_purchase: string | null
           created_at: string
           created_by: string | null
           engine_displacement_cc: number | null
+          euro_class: number | null
           exterior_color: string | null
           fuel_type: string | null
           generation: string | null
@@ -1107,10 +1317,12 @@ export type Database = {
           assigned_to?: string | null
           body_type?: string | null
           brand: string
+          company_id?: string
           country_of_purchase?: string | null
           created_at?: string
           created_by?: string | null
           engine_displacement_cc?: number | null
+          euro_class?: number | null
           exterior_color?: string | null
           fuel_type?: string | null
           generation?: string | null
@@ -1136,10 +1348,12 @@ export type Database = {
           assigned_to?: string | null
           body_type?: string | null
           brand?: string
+          company_id?: string
           country_of_purchase?: string | null
           created_at?: string
           created_by?: string | null
           engine_displacement_cc?: number | null
+          euro_class?: number | null
           exterior_color?: string | null
           fuel_type?: string | null
           generation?: string | null
@@ -1162,9 +1376,16 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "vehicles_assigned_to_fkey"
-            columns: ["assigned_to"]
+            columns: ["company_id", "assigned_to"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "vehicles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
             referencedColumns: ["id"]
           },
           {
@@ -1176,10 +1397,10 @@ export type Database = {
           },
           {
             foreignKeyName: "vehicles_source_listing_id_fkey"
-            columns: ["source_listing_id"]
+            columns: ["company_id", "source_listing_id"]
             isOneToOne: false
             referencedRelation: "listings"
-            referencedColumns: ["id"]
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
@@ -1188,7 +1409,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_company: { Args: { company_name: string }; Returns: string }
+      join_company: { Args: { code: string }; Returns: undefined }
     }
     Enums: {
       app_role: "owner" | "manager" | "sales" | "operations" | "finance"
@@ -1196,6 +1418,7 @@ export type Database = {
         | "fixed"
         | "percent_of_purchase_price"
         | "percent_of_customs_value"
+        | "percent_of_vat_base"
       expense_category:
         | "purchase_related"
         | "transport"
@@ -1203,6 +1426,7 @@ export type Database = {
         | "vat"
         | "tax"
         | "homologation"
+        | "paperwork"
         | "registration"
         | "repair"
         | "other"
@@ -1366,6 +1590,7 @@ export const Constants = {
         "fixed",
         "percent_of_purchase_price",
         "percent_of_customs_value",
+        "percent_of_vat_base",
       ],
       expense_category: [
         "purchase_related",
@@ -1374,6 +1599,7 @@ export const Constants = {
         "vat",
         "tax",
         "homologation",
+        "paperwork",
         "registration",
         "repair",
         "other",
