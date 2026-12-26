@@ -3,6 +3,7 @@
 import {
   BarChart3,
   CarFront,
+  LogOut,
   ClipboardList,
   FileBarChart,
   Gauge,
@@ -18,6 +19,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useAppStore } from "@/lib/store";
+import { createClient } from "@/lib/supabase/client";
+import { useSession, type SessionInfo } from "@/lib/supabase/use-session";
+import { roleLabels } from "@/lib/labels";
 import { vehicleStatusLabels } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +76,36 @@ function NavGroup({
   );
 }
 
-function NavContent({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+function AccountFooter({ session }: { session: SessionInfo }) {
+  const router = useRouter();
+  if (session.state === "demo") {
+    return <div className="border-t border-line p-4 text-xs text-subtle">Demo podaci, baza nije podešena.</div>;
+  }
+  if (session.state !== "signed_in") return <div className="border-t border-line p-4" />;
+  return (
+    <div className="flex items-center gap-2 border-t border-line p-3">
+      <div className="min-w-0 flex-1 px-1">
+        <div className="truncate text-[13px] font-medium text-fg">{session.fullName || session.email}</div>
+        <div className="truncate text-xs text-subtle">{session.role ? roleLabels[session.role] : session.email}</div>
+      </div>
+      <button
+        type="button"
+        aria-label="Odjavi se"
+        title="Odjavi se"
+        onClick={async () => {
+          await createClient().auth.signOut();
+          router.replace("/login");
+          router.refresh();
+        }}
+        className="inline-flex h-control-sm w-control-sm shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-fg"
+      >
+        <LogOut className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function NavContent({ pathname, onNavigate, session }: { pathname: string; onNavigate: () => void; session: SessionInfo }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center border-b border-line px-5">
@@ -85,13 +118,19 @@ function NavContent({ pathname, onNavigate }: { pathname: string; onNavigate: ()
         <div className="mt-5 mb-1 px-3 text-xs text-subtle">Ostalo</div>
         <NavGroup items={moreNav} pathname={pathname} onNavigate={onNavigate} small />
       </nav>
-      <div className="border-t border-line p-4 text-xs text-subtle">Demo podaci, još nisu povezani s bazom.</div>
+      <AccountFooter session={session} />
     </div>
   );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  if (pathname === "/login" || pathname.startsWith("/auth")) return <>{children}</>;
+  return <Shell pathname={pathname}>{children}</Shell>;
+}
+
+function Shell({ children, pathname }: { children: React.ReactNode; pathname: string }) {
+  const session = useSession();
   const router = useRouter();
   const vehicles = useAppStore((s) => s.vehicles);
   const locations = useAppStore((s) => s.locations);
@@ -127,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen bg-canvas text-fg">
       <aside className="hidden w-60 shrink-0 border-r border-line bg-panel lg:block">
-        <NavContent pathname={pathname} onNavigate={() => undefined} />
+        <NavContent pathname={pathname} onNavigate={() => undefined} session={session} />
       </aside>
 
       {drawer && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setDrawer(false)} />}
@@ -145,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <X className="h-4 w-4" />
         </button>
-        <NavContent pathname={pathname} onNavigate={() => setDrawer(false)} />
+        <NavContent pathname={pathname} onNavigate={() => setDrawer(false)} session={session} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -194,7 +233,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">{children}</div>
+          <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+            {session.state === "signed_in" && !session.active && (
+              <div className="mb-4 rounded-panel border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+                Tvoj račun čeka odobrenje vlasnika. Dok ga ne odobri, ne vidiš podatke iz baze.
+              </div>
+            )}
+            {children}
+          </div>
         </main>
       </div>
 
