@@ -9,9 +9,19 @@ export type SessionInfo =
   | { state: "demo" }
   | { state: "loading" }
   | { state: "signed_out" }
-  | { state: "signed_in"; email: string; fullName: string; role: AppRole | null; active: boolean };
+  | {
+      state: "signed_in";
+      userId: string;
+      email: string;
+      fullName: string;
+      role: AppRole | null;
+      /** Null until the user creates or joins a company. */
+      companyId: string | null;
+      /** False while the company's owner hasn't approved the account. */
+      active: boolean;
+    };
 
-/** The signed-in user and their profile (role, active). "demo" when Supabase isn't configured. */
+/** The signed-in user and their profile (role, company, active). "demo" when Supabase isn't configured. */
 export function useSession(): SessionInfo {
   const [info, setInfo] = useState<SessionInfo>(supabaseConfigured ? { state: "loading" } : { state: "demo" });
 
@@ -29,15 +39,17 @@ export function useSession(): SessionInfo {
       }
       const { data: profile } = await supabase
         .from("profiles")
-        .select("full_name, role, is_active")
+        .select("full_name, role, is_active, company_id")
         .eq("id", user.id)
         .maybeSingle();
       if (cancelled) return;
       setInfo({
         state: "signed_in",
+        userId: user.id,
         email: user.email ?? "",
         fullName: profile?.full_name ?? "",
-        role: (profile?.role as AppRole | undefined) ?? null,
+        role: profile?.role ?? null,
+        companyId: profile?.company_id ?? null,
         active: profile?.is_active ?? false,
       });
     }

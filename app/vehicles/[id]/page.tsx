@@ -102,7 +102,6 @@ export default function VehicleDetailPage() {
   const expected = expectedProfitBam(vehicle);
   const actual = actualProfitBam(vehicle);
   const estimate = costsAreEstimates(vehicle);
-  const nameOf = (mid?: string) => teamMembers.find((m) => m.id === mid)?.name ?? "–";
 
   const closeModals = () => {
     setStatusModal(null);

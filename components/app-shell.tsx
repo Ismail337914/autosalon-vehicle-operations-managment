@@ -17,12 +17,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
 import { useSession, type SessionInfo } from "@/lib/supabase/use-session";
-import { roleLabels } from "@/lib/labels";
-import { vehicleStatusLabels } from "@/lib/labels";
+import { roleLabels, vehicleStatusLabels } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 const mainNav = [
@@ -125,7 +124,8 @@ function NavContent({ pathname, onNavigate, session }: { pathname: string; onNav
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/login" || pathname.startsWith("/auth")) return <>{children}</>;
+  // These pages come before the user has access to a company, so they have no menu.
+  if (pathname === "/login" || pathname === "/company" || pathname.startsWith("/auth")) return <>{children}</>;
   return <Shell pathname={pathname}>{children}</Shell>;
 }
 
@@ -138,6 +138,15 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
   const toasts = useAppStore((s) => s.toasts);
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState("");
+
+  // Signed in, but without a company or still waiting for approval: /company explains what to do.
+  const needsCompany = session.state === "signed_in" && !session.active;
+  useEffect(() => {
+    if (needsCompany) router.replace("/company");
+  }, [needsCompany, router]);
+
+  // Pages that already read the real database. The rest still show demo data and say so.
+  const realData = session.state === "signed_in" && pathname === "/team";
 
   const results = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -227,19 +236,20 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
             )}
           </div>
 
-          <span className="ml-auto hidden rounded-full border border-warn/30 bg-warn/10 px-3 py-1 text-xs font-medium text-warn sm:inline">
-            Demo podaci
-          </span>
+          {!realData && (
+            <span className="ml-auto hidden rounded-full border border-warn/30 bg-warn/10 px-3 py-1 text-xs font-medium text-warn sm:inline">
+              Demo podaci
+            </span>
+          )}
         </header>
 
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-            {session.state === "signed_in" && !session.active && (
-              <div className="mb-4 rounded-panel border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
-                Tvoj račun čeka odobrenje vlasnika. Dok ga ne odobri, ne vidiš podatke iz baze.
-              </div>
+            {session.state === "loading" || needsCompany ? (
+              <p className="text-sm text-muted">Učitavanje…</p>
+            ) : (
+              children
             )}
-            {children}
           </div>
         </main>
       </div>

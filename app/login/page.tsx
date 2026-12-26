@@ -127,7 +127,7 @@ function LoginForm() {
             </Button>
             {mode === "signup" && (
               <p className="text-xs text-subtle">
-                Prvi račun postaje vlasnik. Ostale račune vlasnik mora odobriti prije nego što vide podatke.
+                Poslije potvrde maila praviš svoju firmu ili se pridružuješ postojećoj pomoću koda.
               </p>
             )}
           </form>
